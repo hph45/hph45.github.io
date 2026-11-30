@@ -250,7 +250,7 @@ export function createMatches({ client, document, window, action, getCatalog, ge
     track = element("div", "match-reveal-grid"); track.setAttribute("role", "group"); track.setAttribute("aria-label", "Your matches, newest first");
     pageStatus = element("div", "reveal-history-status"); pageStatus.setAttribute("role", "status");
     older = button("text-button reveal-load-older", "Load older matches"); action(older, "click", loadOlder);
-    container.replaceChildren(track, pageStatus, older);
+    container.append(track, pageStatus, older);
     track.addEventListener("scroll", updatePosition, { passive: true });
     track.addEventListener("keydown", event => {
       if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
@@ -316,6 +316,18 @@ export function createMatches({ client, document, window, action, getCatalog, ge
       const [data, covers] = await Promise.all([page(null), getCatalog()]);
       if (current !== version) return;
       container.replaceChildren(); catalog = covers; total = data.total_count; cursor = data.next_cursor;
+      if (data.waiting_since) {
+        const message = element("section", "empty-matches round-result");
+        const invite = referralURL(getProfile()?.instagram_handle) || MATCHMAKING_INVITE_URL;
+        message.append(
+          element("h3", "", "We’re sorry we couldn’t find you a match this round."),
+          element("p", "", "We’ll give you priority in each round until you get a match."),
+          element("p", "", "Inviting friends gives you and other readers more people to meet. Share your invite link with a friend."),
+          link(invite, invite, "reveal-invite-link"),
+        );
+        container.append(message);
+        if (!data.items.length) return;
+      }
       if (!data.items.length) {
         const empty = element("div", "empty-matches");
         empty.append(element("h3", "", "Your next chapter is still being written."), element("p", "", "New rounds open every two weeks. When you have a match, you’ll find it here.")); container.append(empty); return;

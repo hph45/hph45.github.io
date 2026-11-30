@@ -10,7 +10,7 @@ const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const member = { id: "00000000-0000-4000-8000-000000000001", email: "reader@example.invalid", user_metadata: { given_name: "Reader" } };
 const profile = { ...makeProfile({ display_name: "Reader", instagram_handle: "reader.books", birth_date: "1994-06-15", city_id: 5378538, city: "Oakland", country: "United States", intent: "friends", favorite_book_id: "OL1W", favorite_book: "A book", favorite_author: "An author", location_preference: "same_city", friendship_interests: "Afternoons in bookshops" }), user_id: member.id };
 
-function mockClient({ signedIn = true, initialProfile = null, matches = [], risingBooks = [], communityError = false, matchesError = false } = {}) {
+function mockClient({ signedIn = true, initialProfile = null, matches = [], waitingSince = null, risingBooks = [], communityError = false, matchesError = false } = {}) {
   const state = { profile: initialProfile ? structuredClone(initialProfile) : null, calls: [], tables: [], requests: [], functionCalls: [], rpcCalls: [], failNext: false, matches: matches.map((match, i) => ({ id: `match-${i}`, ...match })), communityError, matchesError, session: signedIn ? { user: member } : null };
   const client = {
     auth: {
@@ -50,7 +50,7 @@ function mockClient({ signedIn = true, initialProfile = null, matches = [], risi
         if (state.matchesError) return { data: null, error: new Error("Matches unavailable") };
         const start = args.p_before_id ? state.matches.findIndex(match => match.id === args.p_before_id) + 1 : 0;
         const items = state.matches.slice(start, start + args.p_limit);
-        return { data: { items: structuredClone(items), total_count: state.matches.length,
+        return { data: { items: structuredClone(items), total_count: state.matches.length, waiting_since: waitingSince,
           next_cursor: start + items.length < state.matches.length ? { id: items.at(-1).id, released_at: "2026-10-26T00:00:00Z" } : null }, error: null };
       }
       if (name === "reveal_matchmaking_match") {
@@ -1082,6 +1082,16 @@ test("members without matches retain the original empty state without carousel c
   assert.equal($(".reveal-carousel-controls"), null);
   assert.equal($("#match-reveal-dialog").open, false);
   assert.equal($("#match-notice-dialog").open, false);
+});
+
+test("a missed round shows priority and a shareable invite alongside any older matches", async t => {
+  for (const matches of [[], [introduction]]) {
+    const { $ } = await setup(t, { initialProfile: profile, matches, waitingSince: "2026-11-30" });
+    assert.match($(".round-result").textContent, /sorry we couldn’t find you a match this round/);
+    assert.match($(".round-result").textContent, /priority in each round until you get a match/);
+    assert.equal($(".round-result a").href, "https://zebrabookclub.com/matchmaking/?ref=reader.books");
+    assert.equal(Boolean($(".match-reveal-card")), Boolean(matches.length));
+  }
 });
 
 test("a round rollover refreshes an open dashboard and leaves an in-progress reveal alone", async t => {
