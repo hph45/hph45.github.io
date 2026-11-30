@@ -254,6 +254,7 @@ def audit(directory,filename='plan.json'):
     for h in snap['matches']:
         if h['intent']=='romance' and h.get('released_at'):had_romance.update(x['user_id'] for x in h.get('members') or [])
     priority={canonical(u) for u in policy.get('priority_romance_user_ids',[])}-{canonical(u) for u in had_romance}
+    waiting={canonical(row['user_id']) for row in snap.get('waiting_members',[])}
     for user,ids in list(previous_recs.items()):previous_recs[canonical(user)].update(ids)
     for row in snap['library']:read[canonical(row['user_id'])].add(aliases.get(row['work_id'],row['work_id']))
     for (kind,a_id,b_id),request in requested['pairs'].items():
@@ -517,13 +518,15 @@ def audit(directory,filename='plan.json'):
         coverage_counts={'members_with_any_proposal':len(totals),
                          'members_with_unflagged_proposal':len({u for m in plan['matches'] if not m['boundary_review_required'] for u in (m['a'],m['b'])})}
         expected_metrics={**coverage_counts,'previously_without_romance':len({u for m in plan['matches'] for u in m['priority_user_ids']}),
+                          'waiting_members_matched':len(waiting & {canonical(u) for m in plan['matches'] if not m['boundary_review_required'] for u in (m['a'],m['b'])}),
                           'introductions':len(plan['matches']),'fit_score':sum(m['score_integer'] for m in plan['matches'])}
         check(repair['after']==[expected_metrics[k] for k in repair['objective_order']],'coverage_repair_final_metrics',None)
         check(set(repair['covered_user_ids_before'])<=set(totals),'coverage_repair_preserves_existing_recipients')
         check(repair['before']==[s['objective'] for s in plan['summary']['solver_stages']],'coverage_repair_start_matches_solver_result')
         check(repair['after']>=repair['before'],'coverage_repair_improves_lexicographic_objective')
         if policy.get('prioritize_any_introduction'):
-            check(repair['after'][0]<=plan['summary']['solver_stages'][0]['best_bound'],'final_coverage_within_solver_upper_bound')
+            first=repair['objective_order'].index('members_with_any_proposal')
+            check(repair['after'][first]<=plan['summary']['solver_stages'][first]['best_bound'],'final_coverage_within_solver_upper_bound')
     for m in wider_age_rows:check(totals[m['a']]==1 or totals[m['b']]==1,'wider_age_helps_someones_only_introduction',m['id'])
     check(all(len(users)==1 for users in handles.values()),'one_account_per_contact_handle')
     expected={(u,k) for u,p in people.items() for k in p['intents']};assigned=set(counts);unmatched={(r['user_id'],r['type']) for r in plan['unmatched']}

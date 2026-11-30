@@ -38,6 +38,7 @@ def quality(edge):
     """Prefer reviewed/clear evidence, then the caller's books/age fit score."""
     return (
         not bool(edge.get("boundary_review_required")),
+        int(edge.get("waiting_members", 0)),
         int(edge.get("score_integer", round(edge.get("score", 0) * 10000))),
         -float(edge.get("age_gap_years", 0)),
         int(edge.get("priority_people", 0)),
@@ -49,7 +50,7 @@ def scalar_quality(edge):
     # Score is bounded to [0, 1] in the source engine. The unflagged bonus is
     # deliberate and disclosed; it is not a compatibility probability.
     score = int(edge.get("score_integer", round(edge.get("score", 0) * 10000)))
-    return score + (10001 if not edge.get("boundary_review_required") else 0)
+    return score + (10001 if not edge.get("boundary_review_required") else 0) + 10001 * edge.get("waiting_members", 0)
 
 
 class SparseCollector:

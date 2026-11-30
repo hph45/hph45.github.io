@@ -249,6 +249,17 @@ class RequestedPairTests(unittest.TestCase):
 class AllocationTests(unittest.TestCase):
     def edge(self,a,b,score,kind='romance',priority=0):
         return {'a':a,'b':b,'score_integer':score,'type':kind,'priority_people':priority}
+    def test_missed_round_priority_applies_across_categories_once_per_reader(self):
+        policy={**POLICY,'coverage_first':True,'_waiting_members':{'waiting'},'max_total':1}
+        edges=[self.edge('helper','new',99),self.edge('waiting','helper',55,'friends')]
+        selected,stages=optimize(edges,policy)
+        self.assertEqual(selected,[1])
+        self.assertEqual((stages[0]['stage'],stages[0]['objective']),('waiting_members_matched',1))
+        edges.append(self.edge('waiting','other',70))
+        selected,stages=optimize(edges,{**policy,'max_total':2})
+        self.assertEqual(stages[0]['objective'],1)
+        flagged=[edges[0],{**edges[1],'boundary_review_required':True}]
+        self.assertEqual(optimize(flagged,policy)[0],[0])
     def test_global_allocation_avoids_greedy_trap(self):
         edges=[self.edge('a','b',100),self.edge('a','c',90),self.edge('b','d',90)]
         selected,stages=optimize(edges,POLICY)

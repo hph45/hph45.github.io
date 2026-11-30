@@ -4,6 +4,8 @@ select jsonb_build_object(
   'schema_version', 1,
   'snapshot_at', now(),
   'as_of_date', (now() at time zone 'America/Los_Angeles')::date,
+  'waiting_members', coalesce((select jsonb_agg(to_jsonb(w) order by w.waiting_since,w.user_id)
+    from public.matchmaking_waiting_members w),'[]'::jsonb),
   'profiles', coalesce((select jsonb_agg(jsonb_build_object(
     'user_id', p.user_id, 'name', p.display_name,
     'age', extract(year from age((now() at time zone 'America/Los_Angeles')::date,p.birth_date))::integer,

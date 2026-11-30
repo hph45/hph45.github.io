@@ -270,12 +270,15 @@ def coverage_objective_names(policy):
     return list(reversed(names)) if policy.get('prioritize_any_introduction') else names
 
 def objective_names(policy):
-    first=coverage_objective_names(policy)
+    first=(['waiting_members_matched'] if policy.get('_waiting_members') else [])+coverage_objective_names(policy)
     return first+['previously_without_romance','introductions','fit_score']
 
 def edge_objectives(edge,policy):
     counts={'members_with_unflagged_proposal':0 if edge.get('boundary_review_required') else 2,'members_with_any_proposal':2}
     first=[counts[name] for name in coverage_objective_names(policy)]
+    if policy.get('_waiting_members'):
+        waiting=policy['_waiting_members'].intersection((edge['a'],edge['b']))
+        first.insert(0,0 if edge.get('boundary_review_required') else len(waiting))
     return first+[edge['priority_people'],1,edge['score_integer']]
 
 def selected_objectives(edges,selected,policy):
@@ -283,6 +286,9 @@ def selected_objectives(edges,selected,policy):
     counts={'members_with_unflagged_proposal':len({u for e in rows if not e.get('boundary_review_required') for u in (e['a'],e['b'])}),
             'members_with_any_proposal':len({u for e in rows for u in (e['a'],e['b'])})}
     first=[counts[name] for name in coverage_objective_names(policy)]
+    if policy.get('_waiting_members'):
+        ready={u for e in rows if not e.get('boundary_review_required') for u in (e['a'],e['b'])}
+        first.insert(0,len(ready & policy['_waiting_members']))
     priority=len({u for e in rows for u in e.get('priority_user_ids',[])})+sum(e['priority_people'] for e in rows if 'priority_user_ids' not in e)
     return first+[priority,len(rows),sum(e['score_integer'] for e in rows)]
 
@@ -329,6 +335,7 @@ def repair_coverage(edges,selected,policy):
     degrees=collections.Counter(u for e in edges for u in (e['a'],e['b']))
     while True:
         adjacency=collections.defaultdict(set)
+        ready_waiting=selected_objectives(edges,chosen,policy)[0] if policy.get('_waiting_members') else 0
         for i in chosen:
             for u in (edges[i]['a'],edges[i]['b']):adjacency[u].add(i)
         candidates=[i for i,e in enumerate(edges) if i not in chosen and not all(adjacency[u] for u in (e['a'],e['b']))]
@@ -343,6 +350,7 @@ def repair_coverage(edges,selected,policy):
                 if old is not None and any(len(adjacency[u])==1 and u not in endpoints for u in (edges[old]['a'],edges[old]['b'])):continue
                 trial=(chosen-({old} if old is not None else set()))|{i}
                 if not allocation_valid(edges,trial,policy):continue
+                if ready_waiting and selected_objectives(edges,trial,policy)[0]<ready_waiting:continue
                 moves.append({'added_index':i,'removed_index':old});chosen=trial;found=True;break
             if found:break
         if not found:break
@@ -400,6 +408,16 @@ def optimize_component(edges,policy):
             indicators.extend(((y,group,'any'),(z,ready,'any')))
         coverage_values={'members_with_unflagged_proposal':sum(unflagged),'members_with_any_proposal':sum(seen)}
         objectives=[coverage_values[name] for name in coverage_objective_names(policy)]+objectives
+    if policy.get('_waiting_members'):
+        waiting=[]
+        for u in sorted(policy['_waiting_members'].intersection(per_user_ready)):
+            group=per_user_ready[u]
+            if group:
+                received=model.NewBoolVar('waiting_member_'+u)
+                model.AddMaxEquality(received,group)
+                indicators.append((received,group,'any'))
+                waiting.append(received)
+        objectives.insert(0,sum(waiting))
     stages=[]; chosen=[]
     hints=set(policy.get('warm_start_pairs',[]))
     chosen=[i for i,e in enumerate(edges) if e['type']+'|'+pair_key(e['a'],e['b']) in hints]
@@ -476,8 +494,8 @@ def optimize(edges,policy):
         pairs[pair_key(e['a'],e['b'])].append(a);user_slots[e['a']].add(a);user_slots[e['b']].add(b)
     for slots in pairs.values():
         for s in slots[1:]:union(slots[0],s)
-    for slots in user_slots.values():
-        if policy.get('coverage_first') or len(slots)*policy['max_per_type']>policy['max_total']:
+    for user,slots in user_slots.items():
+        if policy.get('coverage_first') or user in policy.get('_waiting_members',()) or len(slots)*policy['max_per_type']>policy['max_total']:
             ordered=sorted(slots)
             for s in ordered[1:]:union(ordered[0],s)
     groups=collections.defaultdict(list)
@@ -564,6 +582,8 @@ class Matcher:
         self.previous|={pair_key(*(canonical_person(x) for x in pair.split('|'))) for pair in list(self.previous)}
         self.previous_romance|={canonical_person(x) for x in list(self.previous_romance)}
         self.priority_romance={canonical_person(x) for x in self.policy.get('priority_romance_user_ids',[])}-self.previous_romance
+        waiting={canonical_person(row['user_id']) for row in self.snapshot.get('waiting_members',[])}
+        self.waiting={p['user_id'] for p in self.active if canonical_person(p['user_id']) in waiting}
         for user,ids in list(self.previous_recs.items()):self.previous_recs[canonical_person(user)].update(ids)
         for user,ids in self.policy.get('historical_recommendations_by_user',{}).items():self.previous_recs[canonical_person(user)].update(ids)
         self.blocked={pair_key(x['blocker_id'],x['blocked_id']) for x in self.snapshot.get('blocks',[])}
@@ -663,6 +683,7 @@ class Matcher:
                 score=round(sum(books_age_components(kind,fit,activity,gap,self.policy,business).values()),6)
                 flagged=bool(kind in ('romance','friends') and (flags[(u,kind,b['gender'])] or flags[(v,kind,a['gender'])]) and not(decision and decision['decision']=='clear'))
                 collector.add({'a':u,'b':v,'type':kind,'score':score,'score_integer':int(round(score*10000)),
+                               'waiting_members':0 if flagged else int(u in self.waiting)+int(v in self.waiting),
                                'age_gap_years':gap,'boundary_review_required':flagged,
                                'priority_people':sum(x in self.priority_romance for x in (u,v)) if kind=='romance' else 0})
                 counts[kind]+=1
@@ -844,12 +865,13 @@ class Matcher:
                 'isolated_active_user_ids':sorted({p['user_id'] for p in self.active}-set(self.hard_eligible_users))}
             print(json.dumps({'coverage_allocation':{k:v for k,v in result.items() if k!='heavy_helpers_over_three'},'timing':allocation_timing}),flush=True)
         else:
-            selected,stages=optimize(edges,{**self.policy,'_checkpoint_dir':str(self.directory/'solver-checkpoints')})
-            before_repair=selected_objectives(edges,selected,self.policy);repairs=[]
+            allocation_policy={**self.policy,'_waiting_members':self.waiting,'_checkpoint_dir':str(self.directory/'solver-checkpoints')}
+            selected,stages=optimize(edges,allocation_policy)
+            before_repair=selected_objectives(edges,selected,allocation_policy);repairs=[]
             covered_before_repair=sorted({u for i in selected for u in (edges[i]['a'],edges[i]['b'])})
-            if self.policy.get('repair_final_coverage'):selected,repairs=repair_coverage(edges,selected,self.policy)
-            allocation_repair={'enabled':bool(self.policy.get('repair_final_coverage')),'objective_order':objective_names(self.policy),
-                               'before':before_repair,'after':selected_objectives(edges,selected,self.policy),'moves':repairs,
+            if self.policy.get('repair_final_coverage'):selected,repairs=repair_coverage(edges,selected,allocation_policy)
+            allocation_repair={'enabled':bool(self.policy.get('repair_final_coverage')),'objective_order':objective_names(allocation_policy),
+                               'before':before_repair,'after':selected_objectives(edges,selected,allocation_policy),'moves':repairs,
                                'covered_user_ids_before':covered_before_repair,
                                'note':'Solver stages describe the allocation before this deterministic coverage repair. The first coverage upper bound remains valid; later bounds are conditional on the pre-repair objectives. Every move adds unique coverage and preserves all previously covered people.'}
             if repairs:print(json.dumps({'coverage_repair_moves':len(repairs),'before':before_repair,'after':allocation_repair['after']}),flush=True)
