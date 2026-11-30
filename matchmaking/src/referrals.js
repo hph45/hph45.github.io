@@ -2,12 +2,13 @@ import { normalizeInstagramHandle } from "./profile.js";
 
 export const RAFFLE_PRIZES = { hoodie: "Hoodie", t_shirt: "T-shirt", cap: "Baseball cap" };
 export const REFERRAL_STORAGE_KEY = "zebra-referral-signup";
+export const MATCHMAKING_INVITE_URL = "https://zebrabookclub.com/matchmaking/";
 const MAX_AGE = 30 * 24 * 60 * 60 * 1000;
 
 export function referralURL(handle) {
   const normalized = normalizeInstagramHandle(handle);
   if (!normalized) return "";
-  const url = new URL("https://zebrabookclub.com/matchmaking/");
+  const url = new URL(MATCHMAKING_INVITE_URL);
   url.searchParams.set("ref", normalized);
   return url.href;
 }

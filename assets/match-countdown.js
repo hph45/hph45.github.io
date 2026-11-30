@@ -1,13 +1,19 @@
-// Shared, absolute UTC release dates for the homepage and every matchmaking view.
-// This changes the countdown only; releasing introductions is a separate action.
+// The first two drops had a 15-day gap. All subsequent drops follow a 14-day UTC cadence.
 export const FIRST_MATCH_AT = Date.parse("2026-11-02T00:00:00Z");
 export const NEXT_MATCH_AT = Date.parse("2026-11-17T00:00:00Z");
-export const FINAL_MATCH_AT = Date.parse("2026-12-01T00:00:00Z");
+const ROUND_INTERVAL = 14 * 24 * 60 * 60 * 1000;
+export const FINAL_MATCH_AT = NEXT_MATCH_AT + ROUND_INTERVAL; // Previously exported December 1 deadline.
 const UNITS = ["days", "hours", "minutes", "seconds"];
 
-export function countdownParts(now = Date.now()) {
-  const deadline = now < FIRST_MATCH_AT ? FIRST_MATCH_AT : now < NEXT_MATCH_AT ? NEXT_MATCH_AT : FINAL_MATCH_AT;
-  const total = Math.max(0, Math.ceil((deadline - now) / 1000));
+function nextDeadline(now) {
+  if (now < FIRST_MATCH_AT) return FIRST_MATCH_AT;
+  if (now < NEXT_MATCH_AT) return NEXT_MATCH_AT;
+  const elapsedCycles = Math.floor((now - NEXT_MATCH_AT) / ROUND_INTERVAL);
+  return NEXT_MATCH_AT + (elapsedCycles + 1) * ROUND_INTERVAL;
+}
+
+export function countdownParts(now = Date.now(), deadline = nextDeadline(now)) {
+  const total = Math.ceil((deadline - now) / 1000);
   return [Math.floor(total / 86400), Math.floor(total / 3600) % 24, Math.floor(total / 60) % 60, total % 60];
 }
 
@@ -16,7 +22,6 @@ export function startMatchCountdown({ document, window, now = Date.now }) {
     const clock = root.querySelector("[data-countdown-clock]");
     // The class/ID fallback also supports HTML cached before this update.
     const label = root.querySelector("[data-countdown-label], .hero-countdown-label, #match-launch-title");
-    const firstLabel = label?.textContent || "First match in:";
     clock.setAttribute("role", "timer");
     clock.setAttribute("aria-live", "off");
     const values = [];
@@ -38,22 +43,23 @@ export function startMatchCountdown({ document, window, now = Date.now }) {
       values.push({ value, firstIndex: letterIndex }); letterIndex += 2;
       group.append(value, label); clock.append(group);
     }
-    return { root, clock, label, firstLabel, values };
+    return { root, clock, label, values };
   });
-  let timer, destroyed = false;
+  let timer, lastDeadline, destroyed = false;
   function pause() { window.clearTimeout(timer); }
   function update() {
     pause();
     if (destroyed || !clocks.length || document.hidden) return;
-    const time = now(), parts = countdownParts(time);
+    const time = now(), deadline = nextDeadline(time), parts = countdownParts(time, deadline);
     const phase = time < FIRST_MATCH_AT ? "first" : "next";
-    const complete = time >= FINAL_MATCH_AT;
-    for (const { root, clock, label, firstLabel, values } of clocks) {
-      const heading = phase === "first" ? firstLabel : "Next match in:";
+    const crossedDeadline = lastDeadline !== undefined && deadline > lastDeadline;
+    lastDeadline = Math.max(lastDeadline ?? deadline, deadline);
+    for (const { root, clock, label, values } of clocks) {
+      const heading = phase === "first" ? "First match in:" : "Next match in:";
       if (label && label.textContent !== heading) label.textContent = heading;
       root.dataset.countdownPhase = phase;
-      root.dataset.countdownState = complete ? "complete" : "running";
-      clock.setAttribute("aria-label", complete ? "The countdown to the next matches is complete." : parts.map((value, i) => `${value} ${value === 1 ? UNITS[i].slice(0, -1) : UNITS[i]}`).join(", ") + ` until the ${phase} matches.`);
+      root.dataset.countdownState = "running";
+      clock.setAttribute("aria-label", parts.map((value, i) => `${value} ${value === 1 ? UNITS[i].slice(0, -1) : UNITS[i]}`).join(", ") + ` until the ${phase} matches.`);
       for (const [i, { value, firstIndex }] of values.entries()) {
         const digits = String(parts[i]).padStart(2, "0");
         while (value.children.length < digits.length) {
@@ -68,7 +74,8 @@ export function startMatchCountdown({ document, window, now = Date.now }) {
         });
       }
     }
-    if (!complete) timer = window.setTimeout(update, 1000 - (time % 1000) + 10);
+    if (crossedDeadline) window.dispatchEvent(new window.Event("matchmaking-round-start"));
+    timer = window.setTimeout(update, 1000 - (time % 1000) + 10);
   }
   document.addEventListener("visibilitychange", update);
   window.addEventListener("pageshow", update);

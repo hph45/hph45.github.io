@@ -266,6 +266,7 @@ a.country-popup-book:hover .country-popup-title, a.country-popup-book:focus-visi
 .reveal-reason{padding:20px 0 22px}
 .reveal-reason h3,.reveal-current h3,.reveal-interests h3,.reveal-business dt{font:9px/1.5 var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .match-reveal-dialog .reveal-reason p{font-size:19px;line-height:1.45;margin-top:8px}
+.reveal-invite-link{overflow-wrap:anywhere}
 .reveal-recommendation{padding:21px 23px 23px;background:var(--wash)}
 .reveal-recommendation-heading{display:flex;align-items:baseline;justify-content:space-between;gap:18px;margin-bottom:18px}
 .reveal-recommendation-heading h3{font-size:25px;letter-spacing:-.025em;line-height:1.15}

@@ -993,6 +993,22 @@ test("an unrevealed card opens the shared read, saves once, and becomes a persis
   assert.ok(!reloaded.$(".match-reveal-card").textContent.includes("Click to reveal"));
 });
 
+test("opening a friendship fallback shows the viewer's shareable invite", async t => {
+  const signup = "https://zebrabookclub.com/matchmaking/";
+  const reason = "You both enjoy short stories.\n\nThis is an optional friendship introduction.\n\nWe apologize, but unfortunately there were no eligible romantic matches for you this round. The best way to get more matches and help other people get matches is to invite your friends!";
+  for (const [handle, expected] of [["reader.books", signup + "?ref=reader.books"], [null, signup]]) {
+    const { $, event } = await setup(t, { initialProfile: { ...profile, instagram_handle: handle }, matches: [{ ...introduction, reason: reason + "\n" + signup }] });
+    assert.ok(!$(".match-reveal-card").textContent.includes("romantic matches"));
+    await event(".match-reveal-card");
+    assert.equal($(".reveal-invite-link").href, expected);
+    assert.equal($(".reveal-reason p").textContent, reason + "\n" + expected);
+  }
+  const { $, event } = await setup(t, { initialProfile: profile, matches: [introduction] });
+  await event(".match-reveal-card");
+  assert.equal($(".reveal-invite-link"), null);
+  assert.equal($(".reveal-reason p").textContent, introduction.reason);
+});
+
 test("released matches show each authorized contact method and reject malformed email", async t => {
   const { $, event } = await setup(t, { initialProfile: profile, matches: [
     { ...introduction, id: "both", contact_email: "reader@example.invalid" },
@@ -1062,10 +1078,32 @@ test("sign-out clears the open introduction and a late reveal cannot restore it"
 test("members without matches retain the original empty state without carousel controls", async t => {
   const { $ } = await setup(t, { initialProfile: profile });
   assert.equal($(".empty-matches h3").textContent, "Your next chapter is still being written.");
-  assert.equal($(".empty-matches p").textContent, "Weekly introductions are coming soon. When you have a match, you’ll find them here.");
+  assert.equal($(".empty-matches p").textContent, "New rounds open every two weeks. When you have a match, you’ll find it here.");
   assert.equal($(".reveal-carousel-controls"), null);
   assert.equal($("#match-reveal-dialog").open, false);
   assert.equal($("#match-notice-dialog").open, false);
+});
+
+test("a round rollover refreshes an open dashboard and leaves an in-progress reveal alone", async t => {
+  const { $, state, event, window } = await setup(t, { initialProfile: profile });
+  const count = () => state.rpcCalls.filter(call => call.name === "get_my_matchmaking_introductions").length;
+  const rollover = () => window.dispatchEvent(new window.Event("matchmaking-round-start"));
+  const settle = () => new Promise(resolve => setImmediate(resolve));
+  assert.equal(count(), 1);
+  state.matches.push({ ...introduction, id: "new-round", released_at: "2026-12-01T00:00:00Z" });
+  rollover(); await settle();
+  assert.equal(count(), 2);
+  assert.ok($(".match-reveal-card"));
+  $("#match-notice-close").click();
+  await event(".match-reveal-card");
+  rollover(); await settle();
+  assert.equal($("#match-reveal-dialog").open, true);
+  assert.equal(count(), 2);
+  await event(".reveal-close"); await new Promise(resolve => setTimeout(resolve, 10));
+  assert.equal(count(), 3);
+  await event("#sign-out"); await new Promise(resolve => setTimeout(resolve, 10));
+  rollover(); await settle();
+  assert.equal(count(), 3);
 });
 
 test("successful released-match loads notify once and token refreshes neither reload nor re-notify", async t => {

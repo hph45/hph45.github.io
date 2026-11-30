@@ -2,6 +2,7 @@ import { favoriteBooks, locationLabel, instagramProfileURL, normalizeLinkedInURL
 import { bookPresentation } from "./review-catalog.js";
 import { createMatchNotice } from "./match-notice.js";
 import { createMatchReview } from "./match-review.js";
+import { MATCHMAKING_INVITE_URL, referralURL } from "./referrals.js";
 
 const kinds = { romance: "Romance", friends: "Friend", business_partners: "Business partner" };
 const paths = {
@@ -27,7 +28,7 @@ export function createMatches({ client, document, window, action, getCatalog, ge
   const contact = document.querySelector("#reveal-contact");
   const status = document.querySelector("#reveal-status");
   let version = 0, history = [], catalog = [], cursor = null, total = 0;
-  let loading = false, trigger = null, activeMatch = null, overflow = null;
+  let loading = false, refreshAfterClose = false, trigger = null, activeMatch = null, overflow = null;
   let observer, track, controls, range, previous, next, older, pageStatus;
   const revealing = new Map();
   const cleanups = [];
@@ -126,7 +127,14 @@ export function createMatches({ client, document, window, action, getCatalog, ge
     const reviewStatus = element("span", "reveal-review-status"); reviewStatus.setAttribute("role", "status");
     action(reviewButton, "click", () => review.open(match, reviewButton, () => { reviewStatus.textContent = "Review saved."; }));
     reviewRow.append(reviewButton, reviewStatus); header.append(reviewRow);
-    content.append(header, section("reveal-reason", "Why you crossed paths", match.reason));
+    const reason = section("reveal-reason", "Why you crossed paths", match.reason);
+    if (match.intent === "friends" && match.reason?.endsWith(`\n${MATCHMAKING_INVITE_URL}`)) {
+      const url = referralURL(getProfile()?.instagram_handle) || MATCHMAKING_INVITE_URL;
+      const paragraph = reason.querySelector("p");
+      paragraph.textContent = match.reason.slice(0, -MATCHMAKING_INVITE_URL.length);
+      paragraph.append(link(url, url, "reveal-invite-link"));
+    }
+    content.append(header, reason);
     if (match.recommended_book) {
       const book = match.recommended_book;
       const recommendation = element("section", "reveal-recommendation");
@@ -276,13 +284,23 @@ export function createMatches({ client, document, window, action, getCatalog, ge
     trigger?.focus({ preventScroll: true }); trigger = null;
   }
   on(dialog.querySelector(".reveal-close"), "click", () => dialog.close());
-  on(dialog, "close", () => { if (!dialog.open) finishClose(); });
+  on(dialog, "close", () => {
+    if (dialog.open) return;
+    finishClose();
+    if (refreshAfterClose) void load();
+  });
+  on(window, "matchmaking-round-start", () => {
+    if (!getProfile() || !getUserId()) return;
+    if (dialog.open) refreshAfterClose = true;
+    else void load();
+  });
   on(dialog, "click", event => {
     if (event.target !== dialog) return;
     const rect = dialog.getBoundingClientRect();
     if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close();
   });
   function reset() {
+    refreshAfterClose = false;
     notice.reset();
     review.reset();
     version++; trigger = null;
@@ -300,7 +318,7 @@ export function createMatches({ client, document, window, action, getCatalog, ge
       container.replaceChildren(); catalog = covers; total = data.total_count; cursor = data.next_cursor;
       if (!data.items.length) {
         const empty = element("div", "empty-matches");
-        empty.append(element("h3", "", "Your next chapter is still being written."), element("p", "", "Weekly introductions are coming soon. When you have a match, you’ll find them here.")); container.append(empty); return;
+        empty.append(element("h3", "", "Your next chapter is still being written."), element("p", "", "New rounds open every two weeks. When you have a match, you’ll find it here.")); container.append(empty); return;
       }
       mount(); appendCards(data.items); older.hidden = !cursor;
       notice.offer(data.items);

@@ -27,7 +27,7 @@ test("the existing November 17 UTC deadline remains unchanged until it passes", 
   assert.deepEqual(countdownParts(NEXT_MATCH_AT - 1), [0, 0, 0, 1]);
 });
 
-test("November 17 rolls to December 1 UTC and stops permanently at that final target", () => {
+test("December 1 and every following 14-day UTC boundary start a full new countdown", () => {
   assert.equal(new Date(FINAL_MATCH_AT).toISOString(), "2026-12-01T00:00:00.000Z");
   assert.equal(Date.parse("2026-11-30T16:00:00-08:00"), FINAL_MATCH_AT);
   assert.equal(FINAL_MATCH_AT - NEXT_MATCH_AT, 14 * 86400000);
@@ -36,9 +36,14 @@ test("November 17 rolls to December 1 UTC and stops permanently at that final ta
   assert.deepEqual(countdownParts(NEXT_MATCH_AT + 86400000), [13, 0, 0, 0]);
   assert.deepEqual(countdownParts(Date.parse("2026-11-30T15:00:00-08:00")), [0, 1, 0, 0]);
   assert.deepEqual(countdownParts(FINAL_MATCH_AT - 1), [0, 0, 0, 1]);
-  assert.deepEqual(countdownParts(FINAL_MATCH_AT), [0, 0, 0, 0]);
-  assert.deepEqual(countdownParts(FINAL_MATCH_AT + 86400000), [0, 0, 0, 0]);
-  assert.deepEqual(countdownParts(FINAL_MATCH_AT + 365 * 86400000), [0, 0, 0, 0]);
+  for (const offset of [0, 1, 2, 8, 26, 104, 1040]) {
+    const boundary = FINAL_MATCH_AT + offset * 14 * 86400000;
+    assert.deepEqual(countdownParts(boundary - 1), [0, 0, 0, 1]);
+    assert.deepEqual(countdownParts(boundary), [14, 0, 0, 0]);
+    assert.deepEqual(countdownParts(boundary + 1000), [13, 23, 59, 59]);
+  }
+  assert.deepEqual(countdownParts(Date.parse("2026-12-14T16:00:00-08:00")), [14, 0, 0, 0]);
+  assert.deepEqual(countdownParts(Date.parse("2027-03-22T17:00:00-07:00")), [14, 0, 0, 0]);
 });
 
 test("both pages switch without reloading, preserve animated digits, and recover after a suspended tab", async t => {
@@ -46,8 +51,10 @@ test("both pages switch without reloading, preserve animated digits, and recover
     const window = new Window({ settings: { disableCSSFileLoading: true, disableJavaScriptFileLoading: true, enableJavaScriptEvaluation: false } });
     t.after(() => window.happyDOM.close());
     window.document.write(await readFile(new URL(path, import.meta.url), "utf8"));
-    assert.ok(window.document.querySelector('script[src="/assets/match-countdown.js?v=20261116.1"]'), "each page requests the updated countdown module");
+    assert.ok(window.document.querySelector('script[src="/assets/match-countdown.js?v=20261130.1"]'), "each page requests the updated countdown module");
     const timers = new Map(); let id = 0, time = FIRST_MATCH_AT - 90061000, hidden = false;
+    let releases = 0;
+    window.addEventListener("matchmaking-round-start", () => { releases++; });
     window.setTimeout = callback => { timers.set(++id, callback); return id; };
     window.clearTimeout = timer => timers.delete(timer);
     Object.defineProperty(window.document, "hidden", { get: () => hidden });
@@ -56,11 +63,11 @@ test("both pages switch without reloading, preserve animated digits, and recover
     const root = window.document.querySelector("[data-match-countdown]");
     const clock = root.querySelector("[data-countdown-clock]");
     const label = root.querySelector("[data-countdown-label]");
-    const originalLabel = label.textContent;
     const parts = () => [...clock.querySelectorAll(".countdown-value")].map(node => node.textContent).join(":");
     const tick = () => { const callback = [...timers.values()][0]; assert.ok(callback); callback(); };
     assert.equal(parts(), "01:01:01:01");
-    assert.equal(label.textContent, originalLabel);
+    assert.equal(label.textContent, "First match in:");
+    assert.equal(releases, 0);
     assert.equal(root.dataset.countdownPhase, "first");
     assert.equal(clock.getAttribute("aria-live"), "off", "seconds are not announced repeatedly");
     assert.match(clock.getAttribute("aria-label"), /1 day, 1 hour, 1 minute, 1 second/);
@@ -78,6 +85,7 @@ test("both pages switch without reloading, preserve animated digits, and recover
     time = FIRST_MATCH_AT - 1000; window.dispatchEvent(new window.Event("pageshow"));
     assert.equal(parts(), "00:00:00:01");
     time = FIRST_MATCH_AT; tick();
+    assert.equal(releases, 1);
     assert.equal(parts(), "15:00:00:00");
     assert.equal(label.textContent, "Next match in:");
     assert.equal(root.dataset.countdownPhase, "next");
@@ -92,6 +100,7 @@ test("both pages switch without reloading, preserve animated digits, and recover
     hidden = false; window.document.dispatchEvent(new window.Event("visibilitychange"));
     assert.equal(parts(), "12:00:00:00");
     time = NEXT_MATCH_AT; tick();
+    assert.equal(releases, 2);
     assert.equal(parts(), "14:00:00:00");
     assert.equal(root.dataset.countdownState, "running");
     assert.equal(label.textContent, "Next match in:");
@@ -103,14 +112,21 @@ test("both pages switch without reloading, preserve animated digits, and recover
     hidden = false; window.document.dispatchEvent(new window.Event("visibilitychange"));
     assert.equal(parts(), "11:00:00:00");
     time = FINAL_MATCH_AT; tick();
-    assert.equal(parts(), "00:00:00:00");
-    assert.equal(root.dataset.countdownState, "complete");
+    assert.equal(releases, 3);
+    assert.equal(parts(), "14:00:00:00");
+    assert.equal(root.dataset.countdownState, "running");
     assert.equal(label.textContent, "Next match in:");
-    assert.equal(clock.getAttribute("aria-label"), "The countdown to the next matches is complete.");
-    assert.equal(timers.size, 0, "the countdown stops at the final scheduled drop");
+    assert.match(clock.getAttribute("aria-label"), /^14 days,.*until the next matches\.$/);
+    assert.equal(timers.size, 1);
     time += 86400000; window.dispatchEvent(new window.Event("pageshow"));
-    assert.equal(parts(), "00:00:00:00");
-    assert.equal(timers.size, 0, "restoring a finished page does not schedule another drop");
+    assert.equal(parts(), "13:00:00:00");
+    assert.equal(releases, 3, "restoring in the same round does not refresh matches twice");
+    hidden = true; window.document.dispatchEvent(new window.Event("visibilitychange"));
+    time = FINAL_MATCH_AT + 43 * 86400000;
+    hidden = false; window.document.dispatchEvent(new window.Event("visibilitychange"));
+    assert.equal(parts(), "13:00:00:00");
+    assert.equal(releases, 4, "one refresh catches up after multiple missed rounds");
+    assert.equal(timers.size, 1);
     countdown.destroy();
     time -= 60000; window.dispatchEvent(new window.Event("pageshow"));
     assert.equal(timers.size, 0);
@@ -126,8 +142,9 @@ test("fresh visits and older cached HTML start on the correct next-drop label an
       [NEXT_MATCH_AT - 1, [0, 0, 0, 1]],
       [NEXT_MATCH_AT, [14, 0, 0, 0]],
       [NEXT_MATCH_AT + 1000, [13, 23, 59, 59]],
-      [FINAL_MATCH_AT, [0, 0, 0, 0]],
-      [FINAL_MATCH_AT + 1000, [0, 0, 0, 0]],
+      [FINAL_MATCH_AT, [14, 0, 0, 0]],
+      [FINAL_MATCH_AT + 1000, [13, 23, 59, 59]],
+      [Date.parse("2026-12-29T00:00:00Z"), [14, 0, 0, 0]],
     ]) {
       const window = new Window({ settings: { disableCSSFileLoading: true, disableJavaScriptFileLoading: true, enableJavaScriptEvaluation: false } });
       t.after(() => window.happyDOM.close());
