@@ -1,8 +1,60 @@
 const tickerTrack = document.querySelector("#ticker-track");
 const BOOK_CLUB_CURRENT_CSV_URL = "./book_club_current.csv";
 const TBR_CSV_URL = "./tbr.csv";
+const MOTION_RATE = 0.8;
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let readingQueuePromise = null;
 let tbrPromise = null;
+let sectionScrollFrame = 0;
+
+function stopSectionScroll() {
+  window.cancelAnimationFrame(sectionScrollFrame);
+  sectionScrollFrame = 0;
+}
+
+function scrollToSection(target) {
+  stopSectionScroll();
+  if (reducedMotion.matches) {
+    target.scrollIntoView({ behavior: "instant" });
+    return;
+  }
+  // Layout offsets exclude the temporary translation used to reveal a section.
+  let top = 0;
+  for (let node = target; node; node = node.offsetParent) top += node.offsetTop;
+  const margin = parseFloat(window.getComputedStyle(target).scrollMarginTop) || 0;
+  const limit = document.scrollingElement.scrollHeight - window.innerHeight;
+  const start = window.scrollY;
+  const distance = Math.max(0, Math.min(limit, top - margin)) - start;
+  if (Math.abs(distance) < 1) return;
+
+  const duration = Math.min(620, Math.max(160, 14 * Math.sqrt(Math.abs(distance)))) / MOTION_RATE;
+  const started = performance.now();
+  function step(now) {
+    const progress = Math.min(1, Math.max(0, (now - started) / duration));
+    const eased = progress * progress * (3 - 2 * progress);
+    window.scrollTo({ top: start + distance * eased, behavior: "instant" });
+    sectionScrollFrame = progress < 1 ? window.requestAnimationFrame(step) : 0;
+  }
+  sectionScrollFrame = window.requestAnimationFrame(step);
+}
+
+document.addEventListener("click", (event) => {
+  const link = event.target.closest?.('a[href^="#"]');
+  if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey ||
+      event.shiftKey || event.altKey || link.hasAttribute("download") || (link.target && link.target !== "_self") ||
+      reducedMotion.matches) return;
+  const target = document.getElementById(link.hash.slice(1));
+  if (!target) return;
+  event.preventDefault();
+  if (window.location.hash !== link.hash) window.history.pushState(null, "", link.hash);
+  target.focus({ preventScroll: true });
+  scrollToSection(target);
+});
+
+for (const event of ["wheel", "touchstart", "pointerdown", "keydown", "popstate", "pagehide"]) {
+  window.addEventListener(event, stopSectionScroll, { passive: true });
+}
+reducedMotion.addEventListener("change", stopSectionScroll);
 
 function loadReadingQueue() {
   if (!readingQueuePromise) {
@@ -76,7 +128,8 @@ async function loadTicker() {
       if (match) {
         window.open(match.link, "_blank", "noreferrer");
       } else {
-        document.querySelector("#reviews")?.scrollIntoView({ behavior: "smooth" });
+        const reviews = document.getElementById("reviews");
+        if (reviews) scrollToSection(reviews);
       }
     });
   } catch (error) {
@@ -127,6 +180,42 @@ const observer = new IntersectionObserver(
 );
 
 revealItems.forEach((item) => observer.observe(item));
+
+const aboutSection = document.querySelector("#about");
+if (aboutSection) {
+  const scrollElements = aboutSection.querySelectorAll(".about-copy, .timeline-track");
+  const timelineWindow = aboutSection.querySelector(".timeline-window");
+  const track = aboutSection.querySelector(".timeline-track");
+  let frame = 0;
+  function updateAboutProgress() {
+    frame = 0;
+    const viewport = window.innerHeight;
+    for (const element of scrollElements) {
+      const { top, height } = element.getBoundingClientRect();
+      // Account for wrapped lines so the last words fill while they are still in view.
+      const travel = (0.42 * viewport + height) / MOTION_RATE;
+      const progress = Math.max(0, Math.min(1, (0.86 * viewport - top) / travel));
+      element.style.setProperty("--scroll-progress", `${progress * 100}%`);
+      if (element === track && timelineWindow && !reducedMotion.matches) {
+        // Pan wide timelines with the marker. Readers can also swipe or use the arrow keys.
+        timelineWindow.scrollLeft = progress * (timelineWindow.scrollWidth - timelineWindow.clientWidth);
+      }
+    }
+  }
+  function scheduleAboutProgress() {
+    if (!frame) frame = window.requestAnimationFrame(updateAboutProgress);
+  }
+  new IntersectionObserver(([entry]) => {
+    if (entry.isIntersecting) {
+      window.addEventListener("scroll", scheduleAboutProgress, { passive: true });
+      window.addEventListener("resize", scheduleAboutProgress);
+    } else {
+      window.removeEventListener("scroll", scheduleAboutProgress);
+      window.removeEventListener("resize", scheduleAboutProgress);
+    }
+    scheduleAboutProgress();
+  }).observe(aboutSection);
+}
 
 function formatEventDate(date) {
   return new Intl.DateTimeFormat("en-US", {

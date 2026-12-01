@@ -1,0 +1,10 @@
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+
+  ::view-transition-group(root) {
+    animation-duration: 312ms;
+    animation-timing-function: ease-in-out;
+  }
+}

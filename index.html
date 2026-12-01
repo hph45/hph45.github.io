@@ -9,7 +9,8 @@
     name="description"
     content="Book-based matchmaking is now live! Join Zebra Book Club to meet through the books you love."
   >
-  <link rel="stylesheet" href="styles.css?v=20261114.1">
+  <link rel="stylesheet" href="styles.css?v=20261130.3">
+  <link rel="stylesheet" href="/assets/page-motion.css">
   <link rel="stylesheet" href="/assets/match-countdown.css?v=20261024.1">
   <link rel="stylesheet" href="/assets/community-map.css?v=20261027.6">
 </head>
@@ -30,13 +31,11 @@
       <a href="/matchmaking/">Matchmaking</a>
       <a href="#reviews">Reviews</a>
       <a href="#socials">Socials</a>
-      <a href="/merch/">Merch</a>
-      <a href="#treasure-hunt">Treasure Hunt</a>
-      <a href="#contact">Contact</a>
+      <a href="#contact">Sponsor</a>
     </nav>
   </header>
 
-  <main id="top">
+  <main id="top" tabindex="-1">
     <section class="hero section reveal is-visible home-community" id="community" data-match-countdown>
       <div class="hero-map-backdrop">
         <svg id="world-map" viewBox="0 0 1000 500" role="group" aria-label="Reader locations by city"><g id="map-content"><image href="/matchmaking/world-outline.svg" width="1000" height="500"/><g id="map-markers"></g></g></svg>
@@ -51,7 +50,7 @@
           <img src="/assets/app-store-badge.svg" alt="Download on the App Store" width="120" height="40">
         </a>
       </p>
-      <a class="hero-scroll" href="#reviews">
+      <a class="hero-scroll" href="#about">
         <span>Scroll to explore</span>
         <svg class="icon-arrow hero-scroll-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#arrow-right" transform="rotate(90 12 12)"/></svg>
       </a>
@@ -59,13 +58,36 @@
         <a class="hero-action" href="/matchmaking/">Matchmaking</a>
         <a class="hero-action" href="#reviews">Reviews</a>
         <a class="hero-action" href="#socials">Socials</a>
-        <a class="hero-action" href="/merch/">Merch</a>
-        <a class="hero-action" href="#treasure-hunt">Treasure Hunt</a>
-        <a class="hero-action" href="#contact">Contact</a>
+        <a class="hero-action" href="#contact">Sponsor</a>
       </nav>
     </section>
 
-    <section class="section reveal" id="reviews">
+    <section class="section" id="about" tabindex="-1" aria-labelledby="about-heading">
+      <h2 class="visually-hidden" id="about-heading">About Zebra Book Club</h2>
+      <p class="about-copy">
+        <span>Zebra Book Club is the fastest growing community of readers all around the world. Check out all of our <a href="#reviews">book reviews</a> below or head over to our <a href="/matchmaking/">matchmaking platform</a> to find friends, romance, or both. We have readers looking for their match in over 100+ countries.</span>
+      </p>
+      <section class="club-timeline" aria-labelledby="timeline-heading">
+        <h3 id="timeline-heading">Club milestones</h3>
+        <div class="timeline-window" tabindex="0" role="group" aria-labelledby="timeline-heading">
+          <div class="timeline-plot">
+            <div class="timeline-track" aria-hidden="true"><span class="timeline-marker"></span></div>
+            <ol class="timeline-milestones" role="list">
+              <li><time datetime="2025-03">March 2025</time><p>First review, <cite>Candide</cite></p></li>
+              <li><time datetime="2026-03">March 2026</time><p>Opened a temporary bookstore in downtown San Francisco, CA</p></li>
+              <li><time datetime="2026-04-27">Apr 27, 2026</time><p>50 books reviewed</p></li>
+              <li><time datetime="2026-10-21">Oct 21, 2026</time><p>Matchmaking started</p></li>
+              <li><time datetime="2026-10-21">Oct 21, 2026</time><p>100 users</p></li>
+              <li><time datetime="2026-10-24">Oct 24, 2026</time><p>1,000 users</p></li>
+              <li><time datetime="2026-11-13">Nov 13, 2026</time><p>iOS app launched</p></li>
+              <li><span class="milestone-next">Next milestone</span><p>5000+ matches made</p></li>
+            </ol>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <section class="section reveal" id="reviews" tabindex="-1">
       <h2>Book reviews</h2>
       <div class="reviews-shell">
         <div class="reviews-controls" aria-label="Review filters">
@@ -116,7 +138,7 @@
       </div>
     </section>
 
-    <section class="section reveal" id="socials">
+    <section class="section reveal" id="socials" tabindex="-1">
       <p class="section-label">Socials</p>
       <h2>Keep up with Zebra Book Club.</h2>
       <p class="section-copy">
@@ -140,12 +162,7 @@
       <a class="info-link" href="/merch/">Explore the collection <svg class="icon-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#arrow-up-right"/></svg></a>
     </section>
 
-    <section class="section reveal" id="treasure-hunt">
-      <p class="section-label">Treasure Hunt</p>
-      <h2>Coming soon.</h2>
-    </section>
-
-    <section class="section reveal" id="contact">
+    <section class="section reveal" id="contact" tabindex="-1">
       <p class="section-label">Contact</p>
       <h2>Business inquiries.</h2>
       <p class="section-copy">
@@ -193,7 +210,7 @@
     <nav class="legal-links" aria-label="Legal"><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></nav>
     <p class="app-store-credit">Apple and the Apple logo are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc.</p>
   </footer>
-  <script src="script.js"></script>
+  <script src="script.js?v=20261130.3"></script>
   <script type="module" src="/assets/match-countdown.js?v=20261130.1"></script>
   <script type="module" src="/assets/community-map.js?v=20261102.2"></script>
 </body>

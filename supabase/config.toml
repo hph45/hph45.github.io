@@ -11,3 +11,8 @@ verify_jwt = false
 
 [functions.search-books]
 verify_jwt = false
+
+# This worker authenticates only the dedicated scheduler secret. Public API keys
+# and member JWTs cannot select recipients or trigger notifications.
+[functions.send-match-notifications]
+verify_jwt = false
