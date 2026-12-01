@@ -88,8 +88,9 @@ frozen in each run's `policy.json`; they do not alter saved member preferences.
 
 ## Reviews
 
-The review form records compatibility and book-recommendation star ratings,
-without comments or contact outcomes. Analyze every recorded rating, identify
+The review form records compatibility and book-recommendation star ratings, an
+optional contact response and up to 150 characters of optional private feedback.
+Analyze every recorded rating, identify
 repeat reviewers, and use dated pre-release profiles for retrospective features.
 A well-liked suggested book is not evidence of a successful personal match.
 Sparse, voluntary, one-sided ratings do not justify trained chemistry claims or
@@ -127,6 +128,10 @@ not a proof of optimality. Location preferences are binding when the explicit
 location override is disabled. Do not apply the coverage proof to this mode.
 
 ## Release boundary
+
+Round 4 uses `week_start = 2026-12-21` and opens on December 25, 2026 at 00:00 UTC.
+Production stores the date in `matchmaking_round_schedule`. Approving a pair early
+sets its release to the scheduled time. A pair with a null `released_at` stays a draft.
 
 Plans and review pages are private drafts. A separately authorized release needs
 fresh checks of current preferences, activity/contact availability, blocks,

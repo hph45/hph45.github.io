@@ -1,15 +1,17 @@
-// The first two drops had a 15-day gap. All subsequent drops follow a 14-day UTC cadence.
 export const FIRST_MATCH_AT = Date.parse("2026-11-02T00:00:00Z");
 export const NEXT_MATCH_AT = Date.parse("2026-11-17T00:00:00Z");
+export const FINAL_MATCH_AT = Date.parse("2026-12-01T00:00:00Z"); // Round 3
+export const ROUND_FOUR_AT = Date.parse("2026-12-25T00:00:00Z");
 const ROUND_INTERVAL = 14 * 24 * 60 * 60 * 1000;
-export const FINAL_MATCH_AT = NEXT_MATCH_AT + ROUND_INTERVAL; // Previously exported December 1 deadline.
 const UNITS = ["days", "hours", "minutes", "seconds"];
 
 function nextDeadline(now) {
   if (now < FIRST_MATCH_AT) return FIRST_MATCH_AT;
   if (now < NEXT_MATCH_AT) return NEXT_MATCH_AT;
-  const elapsedCycles = Math.floor((now - NEXT_MATCH_AT) / ROUND_INTERVAL);
-  return NEXT_MATCH_AT + (elapsedCycles + 1) * ROUND_INTERVAL;
+  if (now < FINAL_MATCH_AT) return FINAL_MATCH_AT;
+  if (now < ROUND_FOUR_AT) return ROUND_FOUR_AT;
+  const elapsedCycles = Math.floor((now - ROUND_FOUR_AT) / ROUND_INTERVAL);
+  return ROUND_FOUR_AT + (elapsedCycles + 1) * ROUND_INTERVAL;
 }
 
 export function countdownParts(now = Date.now(), deadline = nextDeadline(now)) {
@@ -55,7 +57,7 @@ export function startMatchCountdown({ document, window, now = Date.now }) {
     const crossedDeadline = lastDeadline !== undefined && deadline > lastDeadline;
     lastDeadline = Math.max(lastDeadline ?? deadline, deadline);
     for (const { root, clock, label, values } of clocks) {
-      const heading = phase === "first" ? "First match in:" : "Next match in:";
+      const heading = phase === "first" ? "First match in:" : "Next match in: 🦌🦓";
       if (label && label.textContent !== heading) label.textContent = heading;
       root.dataset.countdownPhase = phase;
       root.dataset.countdownState = "running";

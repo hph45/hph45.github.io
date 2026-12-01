@@ -26,6 +26,7 @@ test('private match reviews require membership and release, validate ratings, an
   const get=(u,id)=>asUser(u,async()=> (await db.query('select public.get_my_matchmaking_match_review($1) data',[id])).rows[0].data);
   const save=(u,id,a=4,b=5,book='OL4202W')=>asUser(u,async()=> (await db.query('select public.save_matchmaking_match_review($1,$2,$3,$4) data',[id,a,b,book])).rows[0].data);
   const answer=(u,id,status,stars=4)=>asUser(u,async()=> (await db.query('select public.save_matchmaking_match_review($1,$2,$3,$4,$5) data',[id,stars,5,'OL4202W',status])).rows[0].data);
+  const edit=(u,id,changes,stars=4)=>asUser(u,async()=> (await db.query('select public.save_matchmaking_match_review($1,$2,$3,$4,p_changes => $5::jsonb) data',[id,stars,5,'OL4202W',JSON.stringify(changes)])).rows[0].data);
   async function pair(at) {
     const id=(await db.query("insert into public.matchmaking_matches(week_start,intent,reason,recommended_book_id,recommendation_reason) values('2026-11-02','friends','Shared shelves','OL4202W','A new shared read') returning id")).rows[0].id;
     for(const u of [A,B])await db.query("insert into public.matchmaking_match_members(match_id,week_start,user_id) values($1,'2026-11-02',$2)",[id,u]);
@@ -36,6 +37,7 @@ test('private match reviews require membership and release, validate ratings, an
     for(const [u,id] of [[null,released],[C,released],[A,draft],[A,future]]){
       await assert.rejects(get(u,id),e=>e.code==='42501');await assert.rejects(save(u,id),e=>e.code==='42501');
       await assert.rejects(answer(u,id,'yes'),e=>e.code==='42501');
+      await assert.rejects(edit(u,id,{feedback:'private note'}),e=>e.code==='42501');
     }
     await db.exec('set role anon');try{await assert.rejects(db.query('select public.get_my_matchmaking_match_review($1)',[released]),e=>e.code==='42501')}finally{await db.exec('reset role')}
     const invalid=await pair('2000-01-01');await db.query('delete from public.matchmaking_match_members where match_id=$1 and user_id=$2',[invalid,B]);
@@ -70,7 +72,29 @@ test('private match reviews require membership and release, validate ratings, an
     await asUser(B,()=>db.query('select public.block_matchmaking_member($1)',[released]));
     await assert.rejects(get(A,released),/MATCH_REVIEW_NOT_AVAILABLE/);
     await assert.rejects(answer(A,released,'no'),/MATCH_REVIEW_NOT_AVAILABLE/);
+    await assert.rejects(edit(A,released,{feedback:'blocked'}),/MATCH_REVIEW_NOT_AVAILABLE/);
     await asUser(B,()=>db.query('select public.unblock_matchmaking_member($1)',[released]));
+  });
+  await t.test('notes are optional, private, editable and limited to 150 Unicode code points', async () => {
+    const note = '🦌'.repeat(150);
+    assert.equal((await get(A,released)).feedback, null);
+    const first = await edit(A,released,{feedback:note,response_status:'yes'});
+    assert.equal(first.feedback, note); assert.equal(first.response_status, 'yes');
+    assert.deepEqual(await edit(A,released,{feedback:note}), first);
+    assert.equal((await get(B,released)).feedback, null);
+    assert.equal((await save(A,released)).feedback, note);
+    assert.equal((await answer(A,released,'no')).feedback, note);
+    const before = await get(A,released);
+    await assert.rejects(edit(A,released,{feedback:note+'a',response_status:'yes'},1), e=>e.code==='23514');
+    assert.deepEqual(await get(A,released),before);
+    const edited = await edit(A,released,{feedback:'  Shared interests  '});
+    assert.equal(edited.feedback, 'Shared interests'); assert.equal(edited.response_status, 'no');
+    const operator = await db.query('select feedback from public.matchmaking_nonreview_reviews where match_id=$1 and user_id=$2',[released,A]);
+    assert.equal(operator.rows[0].feedback, edited.feedback);
+    const seen = await asUser(B,()=>db.query('select public.get_my_matchmaking_introductions() data'));
+    assert.ok(!JSON.stringify(seen.rows).includes('Shared interests'));
+    assert.equal((await edit(A,released,{feedback:null})).feedback, null);
+    assert.equal((await edit(A,released,{feedback:' \n '})).feedback, null);
   });
   await t.test('ratings reject invalid values and a stale or fabricated recommendation',async()=>{
     for(const [a,b]of [[0,3],[6,3],[null,3],[4,0],[4,6],[4,null]])await assert.rejects(save(A,released,a,b),/INVALID_MATCH_REVIEW_RATING/);

@@ -4,13 +4,15 @@ export function createMatchReview({ client, document }) {
   const fields = [...form.querySelectorAll("fieldset[data-rating]")];
   const responseField = form.querySelector("#match-review-response");
   const responseInputs = [...responseField.querySelectorAll("input")];
+  const feedback = form.querySelector("#match-review-feedback");
+  const feedbackCount = form.querySelector("#match-review-feedback-count");
   const submit = document.querySelector("#match-review-save");
   const message = document.querySelector("#match-review-message");
   const error = document.querySelector("#match-review-error");
   const retry = document.querySelector("#match-review-retry");
   const cache = new Map(), cleanups = [];
   let generation = 0, active = null, trigger = null, onSaved = null, ready = false, busy = false;
-  let savedResponse = null;
+  let savedResponse = null, savedFeedback = "";
   const on = (node, event, handler) => {
     node.addEventListener(event, handler);
     cleanups.push(() => node.removeEventListener(event, handler));
@@ -33,6 +35,14 @@ export function createMatchReview({ client, document }) {
   }
   function update() {
     responseField.disabled = !ready || busy;
+    const length = Array.from(feedback?.value ?? "").length;
+    if (feedback) {
+      feedback.disabled = !ready || busy;
+      feedback.setAttribute("aria-invalid", String(length > 150));
+      feedbackCount.textContent = length > 150
+        ? `${length} / 150 characters. Shorten your note to save.`
+        : `${length} / 150 characters`;
+    }
     for (const field of fields) {
       const selected = rating(field.dataset.rating);
       field.disabled = !ready || busy || field.hidden;
@@ -42,12 +52,14 @@ export function createMatchReview({ client, document }) {
       }
       field.querySelector("output").textContent = selected ? `${selected} / 5` : "Not rated";
     }
-    submit.disabled = !ready || busy || !valid(rating("compatibility_rating"))
+    submit.disabled = !ready || busy || length > 150 || !valid(rating("compatibility_rating"))
       || (Boolean(active?.recommended_book) && !valid(rating("book_rating")));
     submit.textContent = busy ? "Saving…" : "Save review";
   }
   function fill(review) {
     savedResponse = review?.response_status ?? null;
+    savedFeedback = review?.feedback ?? "";
+    if (feedback) feedback.value = savedFeedback;
     for (const input of responseInputs) input.checked = input.value === savedResponse;
     for (const name of ["compatibility_rating", "book_rating"]) {
       let value = review?.[name];
@@ -56,7 +68,7 @@ export function createMatchReview({ client, document }) {
     }
   }
   function cleanup() {
-    generation++; active = null; ready = false; busy = false; onSaved = null; savedResponse = null;
+    generation++; active = null; ready = false; busy = false; onSaved = null; savedResponse = null; savedFeedback = "";
     const previous = trigger; trigger = null;
     form.reset(); message.textContent = ""; error.hidden = true; error.textContent = ""; retry.hidden = true;
     document.querySelector("#match-review-context").textContent = "";
@@ -102,7 +114,10 @@ export function createMatchReview({ client, document }) {
       p_book_rating: match.recommended_book ? rating("book_rating") : null,
       p_recommended_book_id: match.recommended_book?.work_id || null };
     const response = responseInputs.find(input => input.checked)?.value ?? null;
-    if (response !== savedResponse) values.p_response_status = response;
+    const changes = {};
+    if (response !== savedResponse) changes.response_status = response;
+    if (feedback && feedback.value.trim() !== savedFeedback) changes.feedback = feedback.value.trim() || null;
+    if (Object.keys(changes).length) values.p_changes = changes;
     busy = true; error.hidden = true; message.textContent = ""; update();
     try {
       const { data, error: failure } = await client.rpc("save_matchmaking_match_review", values);
@@ -114,6 +129,7 @@ export function createMatchReview({ client, document }) {
       error.textContent = "We couldn’t save your review. Your answers are still here. Please try again."; error.hidden = false;
     } finally { if (current === generation) { busy = false; update(); } }
   }
+  if (feedback) on(feedback, "input", update);
   on(form, "change", update); on(form, "submit", save); on(retry, "click", load);
   on(document.querySelector("#match-review-close"), "click", close);
   on(document.querySelector("#match-review-cancel"), "click", close);

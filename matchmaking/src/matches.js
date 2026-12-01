@@ -330,7 +330,7 @@ export function createMatches({ client, document, window, action, getCatalog, ge
       }
       if (!data.items.length) {
         const empty = element("div", "empty-matches");
-        empty.append(element("h3", "", "Your next chapter is still being written."), element("p", "", "New rounds open every two weeks. When you have a match, you’ll find it here.")); container.append(empty); return;
+        empty.append(element("h3", "", "Your next chapter is still being written."), element("p", "", "The countdown shows when the next round opens. When you have a match, you’ll find it here.")); container.append(empty); return;
       }
       mount(); appendCards(data.items); older.hidden = !cursor;
       notice.offer(data.items);

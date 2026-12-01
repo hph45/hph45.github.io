@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { makeProfile } from "../src/profile.js";
+import { ROUND_FOUR_AT } from "../../assets/match-countdown.js";
 
 test("introduction history, recommendations, contact preferences, and private reveal state", async t => {
   const db = new PGlite(); t.after(() => db.close());
@@ -36,13 +37,30 @@ test("introduction history, recommendations, contact preferences, and private re
     "select public.get_my_matchmaking_introductions($1,$2,$3) as data", [cursor?.released_at || null, cursor?.id || null, limit])).rows[0].data);
   const reveal = (user, id) => asUser(user, async () => (await db.query("select public.reveal_matchmaking_match($1) as seen", [id])).rows[0].seen);
   const release = (id, time = "2000-01-01T00:00:00Z") => db.query("update public.matchmaking_matches set released_at=$2 where id=$1", [id, time]);
-  async function draft(intent = "friends", recommendation = "OL3W") {
-    const id = (await db.query("insert into public.matchmaking_matches(week_start,intent,reason,recommended_book_id,recommendation_reason) values ('2026-10-26',$1,'Shared books',$2,'A different story to discover together') returning id", [intent, recommendation])).rows[0].id;
-    await db.query("insert into public.matchmaking_match_members(match_id,week_start,user_id) values ($1,'2026-10-26',$2),($1,'2026-10-26',$3)", [id, A, B]);
+  async function draft(intent = "friends", recommendation = "OL3W", week = "2026-10-26") {
+    const id = (await db.query("insert into public.matchmaking_matches(week_start,intent,reason,recommended_book_id,recommendation_reason) values ($3,$1,'Shared books',$2,'A different story to discover together') returning id", [intent, recommendation, week])).rows[0].id;
+    await db.query("insert into public.matchmaking_match_members(match_id,week_start,user_id) values ($1,$4,$2),($1,$4,$3)", [id, A, B, week]);
     return id;
   }
   const first = await draft(), future = await draft(), pending = await draft();
   await release(first); await release(future, "2999-01-01T00:00:00Z");
+
+  await t.test("Round 4 approval uses the public countdown deadline for introductions and push events", async () => {
+    await db.exec("begin");
+    try {
+      const id = await draft("friends", "OL3W", "2026-12-21");
+      const releasedAt = async () => (await db.query("select released_at from public.matchmaking_matches where id=$1", [id])).rows[0].released_at;
+      assert.equal(await releasedAt(), null);
+      await release(id, "2026-12-14T00:00:00Z");
+      assert.equal(new Date(await releasedAt()).getTime(), ROUND_FOUR_AT);
+      const pushes = await db.query("select released_at from public.matchmaking_push_events where match_id=$1", [id]);
+      assert.deepEqual(pushes.rows.map(row => new Date(row.released_at).getTime()), [ROUND_FOUR_AT, ROUND_FOUR_AT]);
+      await release(id, "2026-12-26T10:00:00Z");
+      assert.equal(new Date(await releasedAt()).toISOString(), "2026-12-26T10:00:00.000Z");
+      await release(id, null);
+      assert.equal(await releasedAt(), null);
+    } finally { await db.exec("rollback"); }
+  });
 
   await t.test("only participants see currently released introductions; private fields and other categories stay out", async () => {
     assert.equal((await page(C)).items.length, 0);

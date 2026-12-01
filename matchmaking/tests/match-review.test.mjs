@@ -18,7 +18,7 @@ function setup(t) {
     if (state.failure) return { error: state.failure };
     state.saved = { compatibility_rating: args.p_compatibility_rating, book_rating: args.p_book_rating,
       recommended_book_id: args.p_recommended_book_id,
-      response_status: 'p_response_status' in args ? args.p_response_status : state.saved?.response_status ?? null };
+      response_status: state.saved?.response_status ?? null, feedback: state.saved?.feedback ?? null, ...args.p_changes };
     return { data: state.saved, error: null };
   } };
   const parent = $('#match-reveal-dialog'); parent.showModal();
@@ -63,16 +63,41 @@ test('the first review question keeps the full wording and saves each response s
   rate('compatibility_rating', 4); rate('book_rating', 5);
   for (const answer of ['not_contacted', 'no', 'yes']) {
     rate('response_status', answer); await save();
-    assert.equal(state.calls.at(-1).args.p_response_status, answer);
+    assert.equal(state.calls.at(-1).args.p_changes.response_status, answer);
     review.reset(); await open();
     assert.equal(selected(), answer, 'reopening reads the saved answer from the server');
   }
   state.saved.response_status = 'no'; // Another device edited the answer.
   rate('compatibility_rating', 3); await save();
-  assert.ok(!('p_response_status' in state.calls.at(-1).args));
+  assert.ok(!state.calls.at(-1).args.p_changes);
   assert.equal(state.saved.response_status, 'no');
   review.reset(); state.saved = null; await open();
   assert.equal(selected(), undefined, 'an account switch clears the previous answer');
+});
+
+test('optional notes can be added, edited or cleared, and count 150 Unicode code points', async t => {
+  const { $, window, state, review, open, rate, save } = setup(t);
+  await open(); rate('compatibility_rating', 4); rate('book_rating', 5);
+  const field = $('#match-review-feedback');
+  const type = text => { field.value = text; field.dispatchEvent(new window.Event('input', { bubbles: true })); };
+  assert.equal(field.required, false);
+  const note = '🦓'.repeat(150);
+  type(note + 'a'); await save();
+  assert.equal($('#match-review-save').disabled, true);
+  assert.equal(state.calls.length, 1);
+  type(note); assert.equal($('#match-review-feedback-count').textContent, '150 / 150 characters');
+  state.failure = Error('Offline'); await save(); assert.equal(field.value, note);
+  state.failure = null; await save();
+  assert.deepEqual(state.calls.at(-1).args.p_changes, { feedback: note });
+  review.reset(); await open(); assert.equal(field.value, note);
+  type('Similar taste in books'); rate('response_status', 'yes'); await save();
+  assert.deepEqual(state.calls.at(-1).args.p_changes, { feedback: 'Similar taste in books', response_status: 'yes' });
+  await open(); state.saved.feedback = 'Updated on another device';
+  rate('compatibility_rating', 3); await save();
+  assert.equal(state.saved.feedback, 'Updated on another device');
+  review.reset(); await open(); type('  '); await save();
+  assert.deepEqual(state.calls.at(-1).args.p_changes, { feedback: null });
+  await open(); assert.equal(field.value, ''); assert.equal(state.saved.response_status, 'yes');
 });
 
 test('save failures retain choices and a double submit sends once', async t => {

@@ -33,8 +33,8 @@
   </header>
 
   <aside class="match-launch-banner" data-match-countdown aria-labelledby="match-launch-title">
-    <div class="match-launch-copy"><h2 id="match-launch-title" data-countdown-label>Next match in:</h2></div>
-    <div class="match-countdown-clock" data-countdown-clock role="timer" aria-live="off" aria-label="New matchmaking rounds every two weeks">--:--:--:--</div>
+    <div class="match-launch-copy"><h2 id="match-launch-title" data-countdown-label>Next match in: 🦌🦓</h2></div>
+    <div class="match-countdown-clock" data-countdown-clock role="timer" aria-live="off" aria-label="Time until the next matchmaking round">--:--:--:--</div>
   </aside>
 
   <main>
@@ -424,6 +424,9 @@
         </div>
       </fieldset>
       <fieldset data-rating="compatibility_rating"><legend>Compatibility</legend><div class="review-rating-row"><div class="review-stars"></div><output aria-live="polite">Not rated</output></div></fieldset>
+      <label for="match-review-feedback">What did you like or dislike about your match? (optional)</label>
+      <textarea id="match-review-feedback" name="feedback" rows="3" aria-describedby="match-review-feedback-count"></textarea>
+      <p id="match-review-feedback-count" class="field-help">0 / 150 characters</p>
       <fieldset data-rating="book_rating"><legend>Book recommendation</legend><p id="match-review-book" class="match-review-book"></p><div class="review-rating-row"><div class="review-stars"></div><output aria-live="polite">Not rated</output></div></fieldset>
       <p id="match-review-message" class="match-review-message" role="status"></p>
       <p id="match-review-error" class="form-error" role="alert" hidden></p>
@@ -436,7 +439,7 @@
   <dialog id="delete-dialog" aria-labelledby="delete-title"><form id="delete-form"><p class="eyebrow">Close this chapter</p><h2 id="delete-title">Delete your account?</h2><p>This permanently removes your shared Zebra Book Club profile, preferences, library, ratings, and match memberships. Your Apple or Google account is unchanged.</p><label>Type DELETE to confirm<input id="delete-confirmation" autocomplete="off" required pattern="DELETE"></label><p id="delete-error" class="form-error" role="alert" hidden></p><div class="form-actions"><button id="cancel-delete" class="text-button" type="button">Keep my account</button><button id="confirm-delete" class="button" type="submit">Delete account</button></div></form></dialog>
   <footer class="site-footer"><span>© 2026 Zebra Book Club</span><nav class="legal-links" aria-label="Legal"><a href="/privacy/" target="_blank" rel="noopener">Privacy</a><a href="/terms/" target="_blank" rel="noopener">Terms</a></nav><span class="data-credits">Books: <a href="https://openlibrary.org" target="_blank" rel="noopener noreferrer">Open Library</a> · Cities: <a href="https://www.geonames.org" target="_blank" rel="noopener noreferrer">GeoNames</a> · Map: <a href="https://naturalearthdata.com" target="_blank" rel="noopener noreferrer">Natural Earth</a></span></footer>
   <noscript><p class="notice">Please enable JavaScript to sign in and create your matchmaking profile.</p></noscript>
-  <script type="module" src="./app.js?v=20261130.2"></script>
-  <script type="module" src="/assets/match-countdown.js?v=20261130.1"></script>
+  <script type="module" src="./app.js?v=20261201.1"></script>
+  <script type="module" src="/assets/match-countdown.js?v=20261201.1"></script>
 </body>
 </html>

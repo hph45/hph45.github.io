@@ -1078,7 +1078,7 @@ test("sign-out clears the open introduction and a late reveal cannot restore it"
 test("members without matches retain the original empty state without carousel controls", async t => {
   const { $ } = await setup(t, { initialProfile: profile });
   assert.equal($(".empty-matches h3").textContent, "Your next chapter is still being written.");
-  assert.equal($(".empty-matches p").textContent, "New rounds open every two weeks. When you have a match, you’ll find it here.");
+  assert.equal($(".empty-matches p").textContent, "The countdown shows when the next round opens. When you have a match, you’ll find it here.");
   assert.equal($(".reveal-carousel-controls"), null);
   assert.equal($("#match-reveal-dialog").open, false);
   assert.equal($("#match-notice-dialog").open, false);
