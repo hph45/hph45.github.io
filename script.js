@@ -196,18 +196,13 @@ if (aboutSection) {
     label: time.parentElement,
     date: Date.parse(time.dateTime),
   }));
-  const goal = plot.querySelector(".timeline-goal");
-  // The dashed tail belongs to the undated goal. Only the solid line represents elapsed days.
-  const datedEnd = goal ? 0.84 : 1;
   const firstDate = dates[0].date;
   const dateSpan = dates[dates.length - 1].date - firstDate;
   const stops = dates.map(({ label, date }) => ({
     label,
-    position: dateSpan ? datedEnd * (date - firstDate) / dateSpan : 0,
+    position: dateSpan ? (date - firstDate) / dateSpan : 0,
   }));
-  if (goal) stops.push({ label: goal, position: 1 });
   for (const { label, position } of stops) label.style.setProperty("--position", `${position * 100}%`);
-  plot.style.setProperty("--dated-end", `${datedEnd * 100}%`);
   plot.classList.add("is-scaled");
 
   const clamp = (value) => Math.max(0, Math.min(1, value));
@@ -216,10 +211,13 @@ if (aboutSection) {
   let pinDistance = 0;
   let inkLead = 0;
   let inkTravel = 0;
-  let labelRoom = 0;
+  let panStart = 0;
+  let panTravel = 0;
+  let vertical = false;
 
   function visibleProgress(element) {
     const { top, height } = element.getBoundingClientRect();
+    if (vertical && element === track) return clamp((window.innerHeight / 2 - top) / height);
     return clamp((0.86 * window.innerHeight - top) * MOTION_RATE / (0.42 * window.innerHeight + height));
   }
 
@@ -234,10 +232,11 @@ if (aboutSection) {
     for (const { label, position } of stops) {
       label.classList.toggle("is-reached", progress >= position);
     }
-    const overflow = timelineWindow.scrollWidth - timelineWindow.clientWidth;
-    if (overflow > 0) {
-      // Leave room on either side of the dot for the caption being reached.
-      timelineWindow.scrollLeft = progress * (overflow + 2 * labelRoom) - labelRoom;
+    const pan = panStart + progress * panTravel;
+    if (vertical) {
+      if (pinDistance) timelineWindow.scrollTop = pan;
+    } else if (timelineWindow.scrollWidth > timelineWindow.clientWidth) {
+      timelineWindow.scrollLeft = pan;
     }
   }
 
@@ -247,19 +246,32 @@ if (aboutSection) {
 
   function measureAbout() {
     const viewport = window.innerHeight;
+    // Measure the compact timeline first. If the text cannot fit, the full timeline stays in page flow.
+    scrollArea.classList.toggle("is-pinned", motion.matches);
+    vertical = track.offsetHeight > track.offsetWidth;
     const headerInset = getComputedStyle(header).position === "sticky" ? header.offsetHeight : 0;
     const freeHeight = viewport - headerInset - stage.offsetHeight;
     pinTop = headerInset + freeHeight / 2;
     inkLead = Math.min(viewport * 0.24, stage.offsetHeight / 2);
-    inkTravel = (viewport * 0.42 + copy.offsetHeight) / MOTION_RATE;
-    labelRoom = Math.min(timelineWindow.clientWidth / 2, Math.max(...stops.map(({ label }) => label.offsetWidth)));
-    // Keep oversized text in normal flow so every line remains reachable.
+    const trackTravel = Math.max(viewport * 0.8, vertical ? track.offsetHeight : 0) / MOTION_RATE;
+    inkTravel = Math.max((viewport * 0.42 + copy.offsetHeight) / MOTION_RATE, inkLead + 0.6 * trackTravel);
     pinDistance = motion.matches && freeHeight >= 0
-      ? Math.ceil(Math.max(inkTravel - inkLead, viewport * 0.8 / MOTION_RATE))
+      ? Math.ceil(Math.max(inkTravel - inkLead, trackTravel))
       : 0;
     scrollArea.style.setProperty("--pin-top", `${pinTop}px`);
     scrollArea.style.setProperty("--pin-distance", `${pinDistance}px`);
     scrollArea.classList.toggle("is-pinned", pinDistance > 0);
+
+    // Keep the whole caption in view as the dot travels along either axis.
+    const rail = track.getBoundingClientRect();
+    const bounds = timelineWindow.getBoundingClientRect();
+    const length = vertical ? timelineWindow.clientHeight : timelineWindow.clientWidth;
+    const largestLabel = Math.max(...stops.map(({ label }) => vertical ? label.offsetHeight : label.offsetWidth));
+    const room = Math.min(length / 2, largestLabel);
+    const railStart = vertical ? rail.top - bounds.top + timelineWindow.scrollTop
+                               : rail.left - bounds.left + timelineWindow.scrollLeft;
+    panStart = railStart - room;
+    panTravel = (vertical ? rail.height : rail.width) - (length - 2 * room);
     scheduleAboutProgress();
   }
 

@@ -371,8 +371,7 @@ h2 {
   list-style: none;
 }
 
-.timeline-milestones time,
-.milestone-next {
+.timeline-milestones time {
   font-size: clamp(0.75rem, 1.4vw, 0.9rem);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -386,10 +385,11 @@ h2 {
 }
 
 .timeline-plot.is-scaled {
+  --end-label-width: 7rem;
   display: grid;
   grid-template: auto 1px auto / minmax(0, 1fr);
   min-width: 52rem;
-  padding: 0.25rem 0.75rem;
+  padding: 0.25rem calc(var(--end-label-width) + 0.75rem) 0.25rem 0.75rem;
 }
 
 .is-scaled .timeline-track {
@@ -397,13 +397,6 @@ h2 {
   grid-area: 2 / 1;
   position: relative;
   background: var(--text);
-}
-
-.is-scaled .timeline-track::after {
-  content: "";
-  position: absolute;
-  inset: 0 0 0 var(--dated-end);
-  background: repeating-linear-gradient(to right, transparent 0 3px, var(--bg) 3px 7px);
 }
 
 .is-scaled .timeline-milestones {
@@ -414,6 +407,7 @@ h2 {
 
 .is-scaled .timeline-milestones > li {
   --label-anchor: 50%;
+  --label-gap: 0.95rem;
   grid-area: 3 / 1;
   place-self: start;
   position: relative;
@@ -421,13 +415,21 @@ h2 {
   transform: translateX(calc(0% - var(--label-anchor)));
   width: max-content;
   max-width: 8.75rem;
-  padding-top: 0.95rem;
+  padding-top: var(--label-gap);
 }
 
 .is-scaled .timeline-milestones > .label-above {
   grid-row: 1;
   align-self: end;
-  padding-block: 0 0.95rem;
+  padding-block: 0 var(--label-gap);
+}
+
+.is-scaled .timeline-milestones > .label-raised {
+  --label-gap: 4.1rem;
+}
+
+.is-scaled .timeline-milestones > :last-child {
+  max-width: var(--end-label-width);
 }
 
 .is-scaled .timeline-milestones > .label-right {
@@ -446,7 +448,7 @@ h2 {
   left: var(--label-anchor);
   top: 0;
   width: 1px;
-  height: 0.6rem;
+  height: calc(var(--label-gap) - 0.35rem);
   background: currentColor;
 }
 
@@ -485,7 +487,7 @@ h2 {
 
 @media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .is-scaled .timeline-track {
-    background: linear-gradient(to right, var(--text) var(--scroll-progress, 100%), #aaa var(--scroll-progress, 100%));
+    background: linear-gradient(var(--track-direction, to right), var(--text) var(--scroll-progress, 100%), #aaa var(--scroll-progress, 100%));
   }
 
   .is-scaled .timeline-milestones li {
@@ -521,6 +523,95 @@ h2 {
       -webkit-box-decoration-break: slice;
       box-decoration-break: slice;
     }
+  }
+}
+
+@media (max-width: 640px), (max-width: 960px) and (max-height: 500px) {
+  .timeline-window {
+    overflow: visible;
+  }
+
+  .about-scroll.is-pinned .timeline-window {
+    height: clamp(10.5rem, 32svh, 18rem);
+    overflow: hidden;
+  }
+
+  .timeline-plot:not(.is-scaled) .timeline-milestones {
+    grid-template-columns: 1fr;
+    padding-inline-start: 1rem;
+    border-inline-start: 1px solid var(--line-soft);
+    text-align: left;
+  }
+
+  .timeline-plot.is-scaled {
+    --tick-width: 0.9rem;
+    grid-template: 64rem / minmax(0, 1fr);
+    min-width: 0;
+    padding: 0.75rem 0 5rem;
+  }
+
+  .is-scaled .timeline-track {
+    --track-direction: to bottom;
+    grid-area: 1 / 1;
+    justify-self: center;
+    width: 1px;
+  }
+
+  .is-scaled .timeline-marker {
+    left: 50%;
+    top: var(--scroll-progress, 100%);
+  }
+
+  .is-scaled .timeline-milestones {
+    display: block;
+    grid-area: 1 / 1;
+    position: relative;
+  }
+
+  .timeline-plot.is-scaled .timeline-milestones > li {
+    position: absolute;
+    top: var(--position);
+    left: 50%;
+    width: 50%;
+    max-width: none;
+    padding: 0 0 0 calc(var(--tick-width) + 0.35rem);
+    transform: translateY(calc(0% - var(--label-anchor)));
+    text-align: left;
+  }
+
+  .is-scaled .timeline-milestones > .label-above:not(.label-raised) {
+    left: 0;
+    padding: 0 calc(var(--tick-width) + 0.35rem) 0 0;
+    text-align: right;
+  }
+
+  .timeline-plot.is-scaled .timeline-milestones > li::before {
+    top: var(--label-anchor);
+    bottom: auto;
+    left: 0;
+    width: var(--tick-width);
+    height: 1px;
+  }
+
+  .is-scaled .timeline-milestones > .label-above:not(.label-raised)::before {
+    right: 0;
+    left: auto;
+  }
+}
+
+@media (min-width: 500px) and (max-width: 960px) and (max-height: 500px) {
+  .about-stage {
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: clamp(1rem, 3vw, 2rem);
+  }
+
+  .about-copy {
+    font-size: clamp(1rem, 4.8svh, 1.25rem);
+  }
+
+  .club-timeline {
+    margin-top: 0;
   }
 }
 
