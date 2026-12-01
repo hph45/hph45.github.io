@@ -16,3 +16,7 @@ verify_jwt = false
 # and member JWTs cannot select recipients or trigger notifications.
 [functions.send-match-notifications]
 verify_jwt = false
+
+# Only exposes the club's cached public Instagram profile.
+[functions.instagram-profile]
+verify_jwt = false
