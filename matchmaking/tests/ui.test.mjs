@@ -138,11 +138,14 @@ test("Edit profile saves, restores and clears an optional match email independen
   assert.equal(signup.$("#match-contact-email-field").hidden, true);
 });
 
-test("the radius slider converts miles, preserves its value, and disappears for anywhere", async t => {
+test("the location menu saves country or worldwide and keeps the draft radius while switching", async t => {
   const { $, event, state } = await setup(t, { initialProfile: { ...profile, location_preference: "radius", match_radius_miles: 50 } });
   await event("#edit-profile");
   for (let i = 0; i < 2; i++) await event("#profile-form", "submit");
   const slider = $("#match-radius-slider");
+  const mode = $("#match-location-mode");
+  const choose = async value => { mode.value = value; await event("#match-location-mode", "change"); };
+  assert.deepEqual([...mode.options].filter(option => !option.hidden).map(option => option.value), ["radius", "same_country", "anywhere"]);
   assert.equal(slider.type, "range");
   assert.equal(slider.min, "1"); assert.equal(slider.max, "300");
   assert.equal($("#match-radius-fields").hidden, false);
@@ -154,44 +157,55 @@ test("the radius slider converts miles, preserves its value, and disappears for 
     assert.match(slider.getAttribute("aria-valuetext"), new RegExp(value));
     assert.equal($('[name="match_radius_miles"]').value, String(value));
   }
-  $("#match-anywhere").checked = true; await event("#match-anywhere", "change");
+  await choose("same_country");
   assert.equal($("#match-radius-fields").hidden, true);
   assert.equal(slider.disabled, true);
-  $("#match-anywhere").checked = false; await event("#match-anywhere", "change");
+  await choose("radius");
   assert.equal($("#match-radius-fields").hidden, false);
-  assert.equal(slider.value, "75", "Toggling anywhere keeps the draft radius");
+  assert.equal(slider.value, "75");
   await event("#profile-form", "submit");
   assert.equal(state.profile.match_radius_miles, 75);
   assert.match($("#profile-preferences").textContent, /Within 75 miles \(120.7 km\) of my city/);
   await event("#edit-profile");
   assert.equal(slider.value, "75");
   for (let i = 0; i < 2; i++) await event("#profile-form", "submit");
-  $("#match-anywhere").checked = true; await event("#match-anywhere", "change");
+  await choose("same_country");
+  await event("#profile-form", "submit");
+  assert.equal(state.profile.location_preference, "same_country");
+  assert.equal(state.profile.match_radius_miles, null);
+  assert.match($("#profile-preferences").textContent, /Anywhere in my country/);
+  await event("#edit-profile");
+  assert.equal(mode.value, "same_country");
+  assert.equal(slider.disabled, true);
+  for (let i = 0; i < 2; i++) await event("#profile-form", "submit");
+  await choose("anywhere");
   await event("#profile-form", "submit");
   assert.equal(state.profile.location_preference, "anywhere");
   assert.equal(state.profile.match_radius_miles, null);
   assert.match($("#profile-preferences").textContent, /Best matches, wherever they are/);
   await event("#edit-profile");
-  assert.equal($("#match-anywhere").checked, true);
+  assert.equal(mode.value, "anywhere");
   assert.equal($("#match-radius-fields").hidden, true);
 });
 
 test("legacy city preferences remain unchanged until the distance controls are used", async t => {
   const { $, set, event, state } = await setup(t, { initialProfile: profile });
   await event("#edit-profile");
-  assert.equal($("#match-radius-legacy").hidden, false);
+  assert.equal($("#match-location-mode").value, "same_city");
+  assert.equal($('#match-location-mode option[value="same_city"]').hidden, false);
   set("display_name", "Updated reader");
   for (let i = 0; i < 3; i++) await event("#profile-form", "submit");
   assert.equal(state.profile.location_preference, "same_city");
   assert.equal(state.profile.match_radius_miles, null);
   await event("#edit-profile");
+  set("location_preference", "radius"); await event("#match-location-mode", "change");
   $("#match-radius-slider").value = "300"; await event("#match-radius-slider", "input");
   for (let i = 0; i < 3; i++) await event("#profile-form", "submit");
   assert.equal(state.profile.location_preference, "radius");
   assert.equal(state.profile.match_radius_miles, 300);
   await event("#edit-profile");
   assert.equal($("#match-radius-slider").value, "300");
-  assert.equal($("#match-anywhere").checked, false, "300+ restores as a visible slider");
+  assert.equal($("#match-location-mode").value, "radius", "300+ restores as a visible slider");
 });
 
 test("a new member can finish all three steps with one book and no Instagram", async t => {
@@ -218,6 +232,8 @@ test("a new member can finish all three steps with one book and no Instagram", a
   await event("#profile-form", "submit");
   assert.equal($('[data-step="2"]').hidden, false);
   set("friendship_interests", "Bookshop afternoons and coffee");
+  assert.equal($("#match-location-mode").value, "radius");
+  set("location_preference", "same_country"); await event("#match-location-mode", "change");
   await event("#profile-form", "submit");
   assert.equal(state.calls.length, 0, "consent is required");
   set("profile_consent", true);
@@ -229,6 +245,8 @@ test("a new member can finish all three steps with one book and no Instagram", a
   await event("#profile-form", "submit");
   assert.equal($("#dashboard-view").hidden, false);
   assert.equal(state.profile.city, "Oakland");
+  assert.equal(state.profile.location_preference, "same_country");
+  assert.equal(state.profile.match_radius_miles, null);
   assert.equal(state.profile.favorite_book, "Parable of the Sower");
   assert.equal(state.profile.favorite_book_2_id, null);
   assert.equal(state.profile.favorite_book_3_id, null);

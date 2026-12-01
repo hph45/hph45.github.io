@@ -23,7 +23,7 @@ test("radius preferences validate whole miles and clear the limit for other dist
     const profile = makeProfile({ ...basics, location_preference: "radius", match_radius_miles: miles });
     assert.ok(validateProfile(profile, { consent: true, today }).some(e => e.field === "match_radius_miles"), String(miles));
   }
-  for (const mode of ["anywhere", "same_city"]) {
+  for (const mode of ["anywhere", "same_city", "same_country"]) {
     const profile = makeProfile({ ...basics, location_preference: mode, match_radius_miles: 50 });
     assert.equal(profile.match_radius_miles, null);
     assert.deepEqual(validateProfile(profile, { consent: true, today }), []);

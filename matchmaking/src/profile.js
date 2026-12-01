@@ -224,7 +224,7 @@ export function validateProfile(profile, { consent, today = new Date() } = {}) {
     length(title, 1, 300, 1, "The book’s title");
     length(author, id === "manual" ? 0 : 1, 300, 1, "The author’s name");
   }
-  if (!["same_city", "radius", "anywhere"].includes(profile.location_preference)) error("location_preference", 2, "Choose where you’d like to connect.");
+  if (!["same_city", "radius", "same_country", "anywhere"].includes(profile.location_preference)) error("location_preference", 2, "Choose where you’d like to connect.");
   if (profile.location_preference === "radius" && (!Number.isInteger(profile.match_radius_miles) || profile.match_radius_miles < 1 || profile.match_radius_miles > 300)) {
     error("match_radius_miles", 2, "Choose a distance from 1 to 300+ miles.");
   }
@@ -262,6 +262,7 @@ export function locationLabel(profile) {
 
 export function locationPreferenceLabel(profile) {
   if (profile.location_preference === "same_city") return "My city or metro area";
+  if (profile.location_preference === "same_country") return "Anywhere in my country";
   if (profile.location_preference === "radius") return profile.match_radius_miles === 300
     ? `${matchRadiusLabel(300)} · Any distance`
     : `Within ${matchRadiusLabel(profile.match_radius_miles)} of my city`;

@@ -129,6 +129,17 @@ class AuditTests(unittest.TestCase):
         b.update(longitude=1.)
         self.assertRejected(artifact,'distance_radius_preferences_respected')
 
+    def test_country_is_independently_enforced_in_the_graph_and_selected_pairs(self):
+        artifact = self.make()
+        a, b = artifact.snapshot['profiles'][:2]
+        a['location_preference'] = 'same_country'
+        b['location_preference'] = 'anywhere'
+        for left, right in ((a,b),(b,a)):
+            self.assertFalse(independent_hard_eligible(left,right,'friends',artifact.policy,set(),set()))
+        self.assertRejected(artifact, 'same_country_preference_respected')
+        b['country'] = a['country']
+        self.assertTrue(independent_hard_eligible(a,b,'friends',artifact.policy,set(),set()))
+
     def make(self, kind='friends'):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)

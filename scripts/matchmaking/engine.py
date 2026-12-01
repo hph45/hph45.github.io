@@ -179,6 +179,9 @@ def eligible(a,b,kind,policy,previous_pairs,blocked_pairs):
     if pair_key(a['user_id'],b['user_id']) in blocked_pairs: return 'blocked'
     if pair_key(a['user_id'],b['user_id']) in previous_pairs: return 'previous_introduction'
     if kind not in a['intents'] or kind not in b['intents']: return 'type_not_selected_by_both'
+    if 'same_country' in (a['location_preference'], b['location_preference']):
+        if not (a.get('country') or '').strip() or a['country'] != b.get('country'):
+            return 'same_country_preference'
     radius_reason=radius_rejection(a,b)
     if radius_reason:return radius_reason
     country_pair=tuple(sorted((a['country'],b['country'])))
@@ -763,7 +766,7 @@ class Matcher:
                         reason='insufficient_reciprocal_business_evidence'
                         self.gates[(u,kind)][reason]+=1;self.gates[(v,kind)][reason]+=1;counts[reason]+=1;continue
                     business=min(1,(len(ab)+len(ba))/4)
-                distance_free=all(p['location_preference'] in ('anywhere','radius') for p in (a,b))
+                distance_free=all(p['location_preference'] in ('anywhere','radius','same_country') for p in (a,b))
                 parts=books_age_components(kind,fit,activity,age_gap,self.policy,business) if distance_free else score_components(kind,fit,activity,location_fit(distance),business)
                 score=round(sum(parts.values()),6);threshold=threshold_for(kind,0 if distance_free else distance,self.policy)
                 standard_threshold=self.policy.get('standard_candidate_thresholds',self.policy['candidate_thresholds'])[kind]+(0 if distance_free else .10 if distance>1000 else .05 if distance>250 else 0)

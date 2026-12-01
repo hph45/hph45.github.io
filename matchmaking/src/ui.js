@@ -136,27 +136,24 @@ export function createMatchmakingApp({ client, document, window, fetch = window.
   }
 
   function updateDistanceFields() {
-    const anywhere = $("#match-anywhere").checked;
+    const radius = field("location_preference").value === "radius";
     const slider = $("#match-radius-slider");
     const miles = Number(slider.value);
-    $("#match-radius-fields").hidden = anywhere;
-    slider.disabled = anywhere;
-    field("location_preference").value = anywhere ? "anywhere" : "radius";
-    field("match_radius_miles").value = anywhere ? "" : String(miles);
-    $("#match-radius-legacy").hidden = true;
+    $("#match-radius-fields").hidden = !radius;
+    slider.disabled = !radius;
+    field("match_radius_miles").value = radius ? String(miles) : "";
     text("#match-radius-value", matchRadiusLabel(miles));
     slider.setAttribute("aria-valuetext", `${matchRadiusLabel(miles)}${miles === 300 ? ", no distance limit" : ""}`);
   }
 
   function restoreDistanceFields(values = {}) {
+    const mode = field("location_preference");
+    const legacy = mode.querySelector('option[value="same_city"]');
+    if (legacy) legacy.hidden = legacy.disabled = values.location_preference !== "same_city";
+    mode.value = values.location_preference ?? "radius";
     $("#match-radius-slider").value = String(values.match_radius_miles ?? 50);
-    $("#match-anywhere").checked = values.location_preference === "anywhere";
+    if ($("#match-anywhere")) $("#match-anywhere").checked = mode.value === "anywhere";
     updateDistanceFields();
-    if (values.location_preference === "same_city") {
-      field("location_preference").value = "same_city";
-      field("match_radius_miles").value = "";
-      $("#match-radius-legacy").hidden = false;
-    }
   }
 
   function updatePreferenceFields() {
@@ -538,6 +535,10 @@ export function createMatchmakingApp({ client, document, window, fetch = window.
       const changes = { ...values };
       delete changes.birth_date;
       if (profile) {
+        if (changes.location_preference === profile.location_preference && changes.match_radius_miles === (profile.match_radius_miles ?? null)) {
+          delete changes.location_preference;
+          delete changes.match_radius_miles;
+        }
         if (changes.match_contact_email === (profile.match_contact_email ?? null)) delete changes.match_contact_email;
         for (const [min, max] of Object.values(AGE_RANGE_FIELDS)) {
           if (changes[min] === profile[min] && changes[max] === profile[max]) {
@@ -601,7 +602,12 @@ export function createMatchmakingApp({ client, document, window, fetch = window.
   }));
   $$('#profile-form [name="intents"]').forEach(input => action(input, "change", updatePreferenceFields));
   action($("#match-radius-slider"), "input", updateDistanceFields);
-  action($("#match-anywhere"), "change", updateDistanceFields);
+  action(field("location_preference"), "change", updateDistanceFields);
+  // A previously cached form may still have the worldwide checkbox.
+  if ($("#match-anywhere")) action($("#match-anywhere"), "change", () => {
+    field("location_preference").value = $("#match-anywhere").checked ? "anywhere" : "radius";
+    updateDistanceFields();
+  });
   field("match_contact_email").addEventListener("input", () => {
     text("#contact-email-account", field("match_contact_email").value.trim() || user?.email || "your sign-in email");
   });

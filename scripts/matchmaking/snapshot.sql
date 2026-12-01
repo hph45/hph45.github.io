@@ -9,7 +9,7 @@ select jsonb_build_object(
   'profiles', coalesce((select jsonb_agg(jsonb_build_object(
     'user_id', p.user_id, 'name', p.display_name,
     'age', extract(year from age((now() at time zone 'America/Los_Angeles')::date,p.birth_date))::integer,
-    'city_id', p.city_id, 'city', p.city, 'region', p.region, 'country', p.country,
+    'city_id', p.city_id, 'city', p.city, 'region', p.region, 'country', c.country,
     'latitude', c.latitude, 'longitude', c.longitude,
     'intents', p.intents, 'is_active', p.is_active,
     'location_preference', p.location_preference,

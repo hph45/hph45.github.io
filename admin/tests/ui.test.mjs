@@ -68,6 +68,13 @@ test("the private member directory displays the saved distance radius", async t 
   assert.doesNotMatch($("#member-list").textContent, /Best matches, any distance/);
 });
 
+test("the private member directory distinguishes a country preference from worldwide", async t => {
+  const response = membersSuccess();
+  response.data.profiles[0].location_preference = "same_country";
+  const { $ } = await setup(t, { profileResponse: response });
+  assert.match($("#member-list").textContent, /Anywhere in my country/);
+});
+
 test("signed-out visitors redirect without making a statistics request", async t => {
   const { $, state, window } = await setup(t, { signedIn: false });
   assert.equal(window.location.pathname, "/matchmaking/");

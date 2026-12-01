@@ -309,15 +309,16 @@ Apply the migration before publishing the rebuilt matchmaking bundle and HTML.
 local merch studio, original render boards, and supplier files remain outside
 the published artifact.
 
-## Match distance preferences — prepared November 21, 2026
+## Match location preferences
 
-The website and native app share `location_preference` (`anywhere`, `radius`, or
-the existing `same_city`) and `match_radius_miles` (1–300 only in radius mode).
-The single slider shows miles and kilometers. Values 1–299 are maximum radii;
-300 represents **300+ miles (483+ km)** with no cap. The separate **Just match
-me with the best matches wherever they are** checkbox hides the slider, stores
-`anywhere`, and clears the radius. Distances use selected city centers, not GPS
-or street addresses. Both people's limits must pass for a new introduction.
+Signup and profile editing offer a city radius, anywhere in the member’s
+country, or worldwide. Existing `same_city` profiles also show their saved
+city/metro choice. Country and worldwide store a null radius. The radius
+slider shows miles and kilometers, with 1–299 as a cap and 300+ as unlimited.
+Country follows the selected catalog city. If either member chooses
+`same_country`, both cities must belong to the same country. The other
+member’s radius still applies. A country change that makes an upcoming
+scheduled introduction ineligible returns it to draft before release.
 
 `20261121000100_matchmaking_distance_radius.sql` was applied to the shared
 database on November 21, 2026 after the live form reported a save error. The
@@ -328,8 +329,6 @@ introductions are retained. Authenticated radius, 300+, and anywhere saves were
 verified on an isolated review fixture inside a rolled-back transaction.
 
 Use the updated `scripts/matchmaking/snapshot.sql`, engine, and independent audit
-for subsequent rounds. Explicit radii are enforced even with `ignore_location`
-or coverage overrides; either person's smaller radius wins. `anywhere` adds no
-distance limit and pairs using anywhere/radius receive no distance score bonus
-or penalty. Missing coordinates for a radius pair require resolution before
+for subsequent rounds. Explicit country and radius choices apply even with
+`ignore_location` or coverage overrides. Missing coordinates for a capped radius require resolution before
 matching. Private snapshots and reports remain outside published assets.

@@ -9,7 +9,12 @@ revoke all on public.instagram_profile_cache from public, anon, authenticated;
 grant select, update on public.instagram_profile_cache to service_role;
 insert into public.instagram_profile_cache (singleton) values (true) on conflict do nothing;
 
--- Instagram signs its image URLs for less than a week. Keep public thumbnails on our CDN.
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('instagram-profile-media', 'instagram-profile-media', true, 2097152, array['image/jpeg', 'image/png', 'image/webp'])
-on conflict (id) do nothing;
+-- Database-only installs use the bundled photos. On Supabase, cache expiring Instagram thumbnails in Storage.
+do $$
+begin
+  if to_regclass('storage.buckets') is not null then
+    insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+    values ('instagram-profile-media', 'instagram-profile-media', true, 2097152, array['image/jpeg', 'image/png', 'image/webp'])
+    on conflict (id) do nothing;
+  end if;
+end $$;

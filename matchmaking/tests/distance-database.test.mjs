@@ -51,6 +51,46 @@ test("distance and category age preferences persist privately and constrain new 
   const pair = async (a = A, b = B) => (await db.query("select public.matchmaking_pair_within_radius($1,$2) as allowed", [a, b])).rows[0].allowed;
   const release = () => db.query("update public.matchmaking_matches set released_at=now() where id=$1", [MATCH]);
 
+  await t.test("country preferences apply in both directions at scheduling and on edits before release", async () => {
+    await db.exec("begin");
+    try {
+      await db.exec("insert into public.matchmaking_cities values (2000000004,'Border','border','','Neighbor',0,0.001,20000)");
+      const move = (user, city) => asUser(user, () => db.query("update public.matchmaking_profiles set city_id=$2 where user_id=$1", [user, city]));
+      const country = id => asUser(id, () => db.query("update public.matchmaking_profiles set location_preference='same_country' where user_id=$1 returning match_radius_miles", [id]));
+      const draft = async () => {
+        const id = (await db.query("insert into public.matchmaking_matches(week_start,intent,reason,recommended_book_id,recommendation_reason) values ('2030-03-25','friends','Shared interests','OL2W','Read together') returning id")).rows[0].id;
+        await db.query("insert into public.matchmaking_match_members(match_id,week_start,user_id) values ($1,'2030-03-25',$2),($1,'2030-03-25',$3)", [id,A,B]);
+        return id;
+      };
+      const approve = (id, at = "2999-01-01") => db.query("update public.matchmaking_matches set released_at=$2 where id=$1", [id, at]);
+      const time = async id => (await db.query("select released_at from public.matchmaking_matches where id=$1",[id])).rows[0].released_at;
+      const rejected = async (operation, reason) => {
+        await db.exec("savepoint attempt");
+        await assert.rejects(operation, reason);
+        await db.exec("rollback to savepoint attempt; release savepoint attempt");
+      };
+      await radius(A, 5);
+      assert.equal((await country(A)).rows[0].match_radius_miles, null);
+      await move(B, 2000000003);
+      const past = await draft(), future = await draft();
+      await approve(past, "2000-01-01"); await approve(future);
+      assert.ok(await time(future), "distant cities in the same country qualify");
+      await move(B, 2000000004);
+      assert.equal(await time(future), null, "a scheduled pair goes back to draft when a member moves abroad");
+      assert.ok(await time(past), "existing introductions remain available");
+      await rejected(() => approve(future), /MATCH_OUTSIDE_COUNTRY/);
+      await anywhere(A); await country(B); await radius(A, 300);
+      await rejected(() => approve(future), /MATCH_OUTSIDE_COUNTRY/);
+      await anywhere(B); await approve(future); await country(A);
+      assert.equal(await time(future), null, "opting in also rechecks an already scheduled introduction");
+      await move(B, 2000000003); await radius(B, 1);
+      await rejected(() => approve(future), /MATCH_OUTSIDE_DISTANCE_RADIUS/);
+      await anywhere(B); await approve(future);
+      await move(C, 2000000004);
+      await rejected(() => db.query("update public.matchmaking_match_members set user_id=$1 where match_id=$2 and user_id=$3", [C,future,B]), /MATCH_OUTSIDE_COUNTRY/);
+    } finally { await db.exec("rollback"); }
+  });
+
   await t.test("owners can save a radius without changing book clocks, and legacy updates clear it", async () => {
     const before = (await db.query("select * from public.matchmaking_profiles where user_id=$1", [A])).rows[0];
     const saved = (await radius(A, 70)).rows[0];

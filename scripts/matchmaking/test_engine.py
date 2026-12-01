@@ -19,6 +19,19 @@ POLICY={'friendship_age_gap_under_25':5,'friendship_age_gap_other':8,'blocked_co
         'candidate_thresholds':{'romance':.56,'friends':.55,'business_partners':.55}}
 
 class EligibilityTests(unittest.TestCase):
+    def test_member_country_is_binding_for_every_kind_and_coverage_mode(self):
+        kinds = ['romance', 'friends', 'business_partners']
+        a = person('a', location_preference='same_country', intents=kinds, latitude=0., longitude=0.)
+        b = person('b', intents=kinds, latitude=0., longitude=90., city_id=2)
+        for policy in (POLICY, {**POLICY, 'ignore_location': True, 'allow_weak_first_introduction': True}):
+            for kind in kinds:
+                self.assertIsNone(eligible(a, b, kind, policy, set(), set()))
+                for other in ({**b, 'country':'Neighbor', 'longitude':0.001}, {**b, 'country':''}):
+                    for left, right in ((a,other), (other,a)):
+                        self.assertEqual(eligible(left,right,kind,policy,set(),set()), 'same_country_preference')
+                limited = {**b, 'location_preference':'radius', 'match_radius_miles':1}
+                self.assertEqual(eligible(a,limited,kind,policy,set(),set()), 'distance_radius_preference')
+
     def test_category_age_ranges_are_reciprocal_and_independent_in_coverage(self):
         a = person('a', age=26, intents=['friends', 'business_partners', 'romance'])
         b = person('b', age=30, intents=a['intents'])

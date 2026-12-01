@@ -66,6 +66,11 @@ def independent_identities(snapshot,policy):
                 excluded.add(p['user_id']);decisions[p['user_id']]=retained['user_id']
     return excluded,decisions
 
+def independent_country_eligible(a, b):
+    if all(p['location_preference'] != 'same_country' for p in (a, b)):
+        return True
+    return bool((a.get('country') or '').strip()) and a.get('country') == b.get('country')
+
 def independent_radius_eligible(a,b):
     radii=[p.get('match_radius_miles') for p in (a,b) if p['location_preference']=='radius']
     if not radii:return True
@@ -112,6 +117,7 @@ def independent_hard_eligible(a,b,kind,policy,previous,blocks,metros=None,reques
         reserved=requested['reserved'].get(p['user_id'])
         if reserved is not None and reserved!=(other['user_id'],kind):return False
     if kind not in a['intents'] or kind not in b['intents']:return False
+    if not independent_country_eligible(a,b):return False
     if not independent_radius_eligible(a,b):return False
     if not independent_age_eligible(a,b,kind):return False
     if not policy.get('ignore_location'):
@@ -288,6 +294,7 @@ def audit(directory,filename='plan.json'):
         city_ok=a['city_id']==b['city_id'] or sorted([a['city_id'],b['city_id']]) in policy.get('verified_metro_city_pairs',[])
         check(location_free or city_ok or all(p['location_preference']!='same_city' for p in (a,b)),'local_preferences_respected',mid)
         check(independent_radius_eligible(a,b),'distance_radius_preferences_respected',mid)
+        check(independent_country_eligible(a,b),'same_country_preference_respected',mid)
         expected_location_exceptions=sorted(p['user_id'] for p in (a,b) if location_free and not city_ok and p['location_preference']=='same_city')
         check(m.get('location_preference_exception_user_ids',[])==expected_location_exceptions,'location_preference_exceptions_disclosed',mid)
         evidence=metro_evidence.get(tuple(sorted([a['city_id'],b['city_id']])),{})
@@ -327,7 +334,7 @@ def audit(directory,filename='plan.json'):
         lat1,lat2=map(math.radians,[a['latitude'],b['latitude']]);lon_delta=math.radians(a['longitude']-b['longitude'])
         distance=6371*math.acos(max(-1,min(1,math.sin(lat1)*math.sin(lat2)+math.cos(lat1)*math.cos(lat2)*math.cos(lon_delta))))
         check(abs(distance-m['distance_km'])<.02,'independently_recomputed_distance',mid)
-        distance_free_scoring=location_free or weak_mode or all(p['location_preference'] in ('anywhere','radius') for p in (a,b))
+        distance_free_scoring=location_free or weak_mode or all(p['location_preference'] in ('anywhere','radius','same_country') for p in (a,b))
         surcharge=0 if distance_free_scoring else (.10 if distance>1000 else .05 if distance>250 else 0)
         expected_threshold=policy['candidate_thresholds'][kind]+surcharge
         # Feature extraction is unit-tested separately; weights are recalculated here.

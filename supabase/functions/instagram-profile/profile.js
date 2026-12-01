@@ -35,7 +35,8 @@ export function readEmbed(html) {
 }
 
 export function readDescription(html) {
-  const tag = html.match(/<meta\b[^>]*\bname=["']description["'][^>]*>/i)?.[0];
+  const tag = html.match(/<meta\b[^>]*\bname=["']description["'][^>]*>/i)?.[0] ||
+    html.match(/<meta\b[^>]*\bproperty=["']og:description["'][^>]*>/i)?.[0];
   const raw = tag?.match(/\bcontent=(["'])([\s\S]*?)\1/i)?.[2] || "";
   const entities = { amp: "&", quot: '"', apos: "'", lt: "<", gt: ">" };
   const text = raw.replace(/&(amp|quot|apos|lt|gt|#\d+|#x[\da-f]+);/gi, (whole, key) => {
@@ -44,9 +45,10 @@ export function readDescription(html) {
     return Number.isInteger(point) && point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : whole;
   });
   if (!text.includes(`(@${USERNAME})`)) return {};
-  const following = text.match(/(?:^|,\s*)([\d,]+) Following\b/i);
+  const totals = text.match(/^\s*([\d,]+) Followers?,\s*([\d,]+) Following,\s*([\d,]+) Posts?\b/i);
+  const [followers, following, posts] = (totals?.slice(1) || []).map(value => Number(value.replaceAll(",", "")));
   const bio = text.match(/on Instagram:\s*"([\s\S]*)"\s*$/i);
-  return { ...(following ? { following: Number(following[1].replaceAll(",", "")) } : {}),
+  return { ...([followers, following, posts].every(count) ? { followers, following, posts } : {}),
     ...(bio ? { bio: bio[1].trim().slice(0, 300) } : {}) };
 }
 
@@ -58,9 +60,13 @@ async function get(url, fetcher) {
 
 export async function refreshProfile(previous, { fetcher = fetch, storeImage, now = Date.now }) {
   const [embed, description] = await Promise.all([
-    get(PROFILE_URL + "embed/", fetcher).then(response => response.text()).then(readEmbed),
+    get(PROFILE_URL + "embed/", fetcher).then(response => response.text()).then(readEmbed).catch(() => null),
     get(PROFILE_URL, fetcher).then(response => response.text()).then(readDescription).catch(() => ({})),
   ]);
+  if (!embed) {
+    if (!count(description.followers) || !count(description.posts) || !previous) throw new Error("Instagram profile unavailable");
+    return { ...previous, ...description, tiles: description.posts ? previous.tiles : [], checkedAt: new Date(now()).toISOString() };
+  }
   const cacheImage = async (key, url, fallback) => {
     if (!url) return fallback;
     try {
@@ -111,8 +117,10 @@ export function createProfileHandler({ read, reserve, refresh, save, now = Date.
       }
       if (!profile) return unavailable();
       // A parallel request may still be writing this week's snapshot.
-      const inFlight = time >= Date.parse(profile.checkedAt) + WEEK && time < Date.parse(nextCheck) - WEEK + 60000;
-      const nextRead = inFlight ? time + 60000 : Date.parse(nextCheck);
+      const deadline = Date.parse(nextCheck);
+      const reservedAt = deadline - WEEK;
+      const inFlight = Date.parse(profile.checkedAt) < reservedAt && time < reservedAt + 60000;
+      const nextRead = inFlight ? reservedAt + 60000 : deadline;
       const maxAge = Math.max(0, Math.floor((nextRead - now()) / 1000));
       return Response.json({ ...profile, nextCheckAt: new Date(nextRead).toISOString() },
         { headers: { ...headers, "Cache-Control": `public, max-age=${maxAge}` } });

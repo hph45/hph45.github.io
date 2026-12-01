@@ -6,8 +6,10 @@ const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 let readingQueuePromise = null;
 let tbrPromise = null;
 let sectionScrollFrame = 0;
+let pendingSocialsLink = window.location.hash === "#socials";
 
 function stopSectionScroll() {
+  pendingSocialsLink = false;
   window.cancelAnimationFrame(sectionScrollFrame);
   sectionScrollFrame = 0;
 }
@@ -1029,7 +1031,13 @@ if (tbrDialog) {
 }
 
 // The ticker lists the recommended reviews, so it waits for them to load.
-loadReviews().then(loadTicker);
+loadReviews().then(loadTicker).then(() => {
+  // The reviews above Socials arrive after the browser first follows a direct link.
+  if (pendingSocialsLink && window.location.hash === "#socials") {
+    document.getElementById("socials")?.scrollIntoView({ behavior: "instant" });
+  }
+  pendingSocialsLink = false;
+});
 loadEvents();
 
 if (eventsPrev && eventsViewport) {

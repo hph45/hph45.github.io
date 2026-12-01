@@ -26,16 +26,15 @@ frozen in each run's `policy.json`; they do not alter saved member preferences.
    romance, activity, history, block and account-hold rules. A named endpoint
    without a consented contact route may appear only in that private requested
    pair, with a mandatory contact-review hold; saved sharing settings stay intact.
-3. In `ignore_location` mode, city, distance and geographic country-pair rules
-   do not filter or score pairs, except explicit `radius` preferences: these
-   always require both members to be within their saved `match_radius_miles`.
-   Values 1–299 are distance caps; 300 is the slider's **300+** endpoint with no
-   cap. The separate **best matches wherever they are** option stores `anywhere`
-   and a null radius. Both no-cap choices still honor the other member's cap.
+3. Even in `ignore_location` and coverage modes, honor both members’ explicit
+   country and radius choices. If either person selects `same_country`, the
+   countries of their catalog cities must match. A saved radius of 1–299 miles
+   is a distance cap. The slider’s **300+** endpoint and the **Worldwide**
+   choice both allow any distance within the other person’s limits.
    Missing coordinates or invalid radii fail closed. Distances are straight-line
    city-center distances (6,371 km Earth radius; 1 mile = 1.609344 km).
-   `anywhere` adds no distance cap; pairs using anywhere/radius are ranked without
-   distance bonuses or penalties. Record every cross-location introduction where
+   For eligible pairs using country, radius or worldwide preferences, this
+   planner scores book and age fit. Record every cross-location introduction where
    someone saved a local-only preference. Show that exception prominently in
    the private review; never claim that member chose openness to anywhere.
 4. Canonicalize exact title-and-author duplicates and reviewed leading-article
