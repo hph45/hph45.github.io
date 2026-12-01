@@ -79,7 +79,12 @@ test("every curated book has a downloaded JPEG and an affiliate destination, inc
     const cover = await readFile(new URL(`../..${entry.cover.split("?")[0]}`, import.meta.url));
     assert.equal(cover.subarray(0, 3).toString("hex"), "ffd8ff", entry.title);
   }
-  for (const [work_id, asin] of [["OL23166W", "0142004235"], ["OL29983W", "0140390693"], ["OL20150260W", "1984822187"], ["OL18203673W", "1501161938"], ["OL16821606W", "1501173219"], ["OL17332479W", "125007696X"], ["OL16509148W", "0062060627"]]) {
+  for (const [work_id, asin] of [
+    ["OL23166W", "0142004235"], ["OL29983W", "0140390693"], ["OL20150260W", "1984822187"],
+    ["OL18203673W", "1501161938"], ["OL16821606W", "1501173219"], ["OL17332479W", "125007696X"],
+    ["OL16509148W", "0062060627"], ["OL27448W", "0261103571"], ["OL19352982W", "1639731075"],
+    ["OL16044142W", "1250868289"], ["OL25382083W", "0063204150"],
+  ]) {
     const presentation = bookPresentation({ work_id }, catalog);
     assert.equal(presentation.affiliate, true);
     assert.equal(new URL(presentation.url).searchParams.get("tag"), "zebrabookclub-20");
