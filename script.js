@@ -183,35 +183,95 @@ revealItems.forEach((item) => observer.observe(item));
 
 const aboutSection = document.querySelector("#about");
 if (aboutSection) {
-  const scrollElements = aboutSection.querySelectorAll(".about-copy, .timeline-track");
+  const scrollArea = aboutSection.querySelector(".about-scroll");
+  const stage = aboutSection.querySelector(".about-stage");
+  const copy = aboutSection.querySelector(".about-copy");
   const timelineWindow = aboutSection.querySelector(".timeline-window");
-  const track = aboutSection.querySelector(".timeline-track");
+  const plot = timelineWindow.querySelector(".timeline-plot");
+  const track = plot.querySelector(".timeline-track");
+  const header = document.querySelector(".site-header");
+  const motion = window.matchMedia("(prefers-reduced-motion: no-preference) and (forced-colors: none)");
+
+  const dates = Array.from(plot.querySelectorAll("time"), (time) => ({
+    label: time.parentElement,
+    date: Date.parse(time.dateTime),
+  }));
+  const goal = plot.querySelector(".timeline-goal");
+  // The dashed tail belongs to the undated goal. Only the solid line represents elapsed days.
+  const datedEnd = goal ? 0.84 : 1;
+  const firstDate = dates[0].date;
+  const dateSpan = dates[dates.length - 1].date - firstDate;
+  const stops = dates.map(({ label, date }) => ({
+    label,
+    position: dateSpan ? datedEnd * (date - firstDate) / dateSpan : 0,
+  }));
+  if (goal) stops.push({ label: goal, position: 1 });
+  for (const { label, position } of stops) label.style.setProperty("--position", `${position * 100}%`);
+  plot.style.setProperty("--dated-end", `${datedEnd * 100}%`);
+  plot.classList.add("is-scaled");
+
+  const clamp = (value) => Math.max(0, Math.min(1, value));
   let frame = 0;
+  let pinTop = 0;
+  let pinDistance = 0;
+  let inkLead = 0;
+  let inkTravel = 0;
+  let labelRoom = 0;
+
+  function visibleProgress(element) {
+    const { top, height } = element.getBoundingClientRect();
+    return clamp((0.86 * window.innerHeight - top) * MOTION_RATE / (0.42 * window.innerHeight + height));
+  }
+
   function updateAboutProgress() {
     frame = 0;
-    const viewport = window.innerHeight;
-    for (const element of scrollElements) {
-      const { top, height } = element.getBoundingClientRect();
-      // Account for wrapped lines so the last words fill while they are still in view.
-      const travel = (0.42 * viewport + height) / MOTION_RATE;
-      const progress = Math.max(0, Math.min(1, (0.86 * viewport - top) / travel));
-      element.style.setProperty("--scroll-progress", `${progress * 100}%`);
-      if (element === track && timelineWindow && !reducedMotion.matches) {
-        // Pan wide timelines with the marker. Readers can also swipe or use the arrow keys.
-        timelineWindow.scrollLeft = progress * (timelineWindow.scrollWidth - timelineWindow.clientWidth);
-      }
+    if (!motion.matches) return;
+    const distance = pinTop - scrollArea.getBoundingClientRect().top;
+    const ink = pinDistance ? clamp((distance + inkLead) / inkTravel) : visibleProgress(copy);
+    const progress = pinDistance ? clamp(distance / pinDistance) : visibleProgress(track);
+    copy.style.setProperty("--scroll-progress", `${ink * 100}%`);
+    track.style.setProperty("--scroll-progress", `${progress * 100}%`);
+    for (const { label, position } of stops) {
+      label.classList.toggle("is-reached", progress >= position);
+    }
+    const overflow = timelineWindow.scrollWidth - timelineWindow.clientWidth;
+    if (overflow > 0) {
+      // Leave room on either side of the dot for the caption being reached.
+      timelineWindow.scrollLeft = progress * (overflow + 2 * labelRoom) - labelRoom;
     }
   }
+
   function scheduleAboutProgress() {
     if (!frame) frame = window.requestAnimationFrame(updateAboutProgress);
   }
+
+  function measureAbout() {
+    const viewport = window.innerHeight;
+    const headerInset = getComputedStyle(header).position === "sticky" ? header.offsetHeight : 0;
+    const freeHeight = viewport - headerInset - stage.offsetHeight;
+    pinTop = headerInset + freeHeight / 2;
+    inkLead = Math.min(viewport * 0.24, stage.offsetHeight / 2);
+    inkTravel = (viewport * 0.42 + copy.offsetHeight) / MOTION_RATE;
+    labelRoom = Math.min(timelineWindow.clientWidth / 2, Math.max(...stops.map(({ label }) => label.offsetWidth)));
+    // Keep oversized text in normal flow so every line remains reachable.
+    pinDistance = motion.matches && freeHeight >= 0
+      ? Math.ceil(Math.max(inkTravel - inkLead, viewport * 0.8 / MOTION_RATE))
+      : 0;
+    scrollArea.style.setProperty("--pin-top", `${pinTop}px`);
+    scrollArea.style.setProperty("--pin-distance", `${pinDistance}px`);
+    scrollArea.classList.toggle("is-pinned", pinDistance > 0);
+    scheduleAboutProgress();
+  }
+
+  measureAbout();
+  new ResizeObserver(measureAbout).observe(stage);
+  window.addEventListener("resize", measureAbout);
+  motion.addEventListener("change", measureAbout);
   new IntersectionObserver(([entry]) => {
     if (entry.isIntersecting) {
       window.addEventListener("scroll", scheduleAboutProgress, { passive: true });
-      window.addEventListener("resize", scheduleAboutProgress);
     } else {
       window.removeEventListener("scroll", scheduleAboutProgress);
-      window.removeEventListener("resize", scheduleAboutProgress);
     }
     scheduleAboutProgress();
   }).observe(aboutSection);
