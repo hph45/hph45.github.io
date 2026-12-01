@@ -108,14 +108,28 @@ test("separate edge instances share a weekly reservation and retain dated data a
 });
 
 for (const reduced of [false, true]) {
-  test(`phone counts start on entry, settle at the latest totals, and reuse them on re-entry (reduced motion: ${reduced})`, async t => {
+  test(`phone tilt, bio link and counter timing follow scroll and motion preferences (reduced motion: ${reduced})`, async t => {
     const w = new Window(); t.after(() => w.close());
     const html = await readFile(new URL("../../index.html", import.meta.url), "utf8");
-    const d = w.document, root = new w.DOMParser().parseFromString(html, "text/html").querySelector("[data-instagram-endpoint]");
-    d.body.append(d.importNode(root, true));
+    const d = w.document, page = new w.DOMParser().parseFromString(html, "text/html");
+    d.body.append(d.importNode(page.querySelector("[data-instagram-endpoint]"), true));
     const phone = d.querySelector("figure"), value = key => phone.querySelector(`[data-ig-count=${key}] [aria-hidden]`).textContent;
-    let intersect, raf, reads = 0, clock = 0, delay;
-    w.IntersectionObserver = class { constructor(callback) { intersect = yes => callback([{ isIntersecting: yes }]); } observe() {} };
+    const counters = phone.querySelector(".instagram-counts");
+    assert.equal(phone.querySelector("figcaption"), null);
+    assert.equal(page.getElementById("top"), page.body);
+    let intersect, raf, reads = 0, clock = 0, delay, top = 550;
+    const observed = new Set();
+    w.IntersectionObserver = class {
+      constructor(callback) {
+        intersect = (visible, fraction) => callback([
+          { target: phone, isIntersecting: visible, intersectionRatio: Number(visible) },
+          { target: counters, isIntersecting: fraction > 0, intersectionRatio: fraction },
+        ]);
+      }
+      observe(target) { observed.add(target); }
+    };
+    w.innerHeight = 800;
+    t.mock.method(phone, "getBoundingClientRect", () => ({ top, height: 500 }));
     w.matchMedia = () => ({ matches: reduced, addEventListener() {} });
     t.mock.method(w.performance, "now", () => clock);
     w.requestAnimationFrame = fn => { raf = fn; return 1; }; w.cancelAnimationFrame = () => { raf = null; };
@@ -125,15 +139,44 @@ for (const reduced of [false, true]) {
       return Response.json({ ...profile, followers: 8900, posts: 41, checkedAt: iso(start + WEEK), nextCheckAt: iso(Date.now() + WEEK) });
     };
     startInstagramPhone(phone, w); assert.equal(reads, 0);
-    intersect(true); if (!reduced) assert.equal(value("followers"), "0");
+    assert.deepEqual(observed, new Set([phone, counters]));
+    intersect(true, 0.1);
     await new Promise(resolve => setImmediate(resolve));
-    if (!reduced) {
-      clock = 500; raf(clock); assert.ok(Number(value("followers").replaceAll(",", "")) > 0);
-      clock = 1600; raf(clock);
+    assert.equal(phone.dataset.igCheckedAt, iso(start + WEEK));
+    assert.equal(phone.querySelector(".instagram-bio").textContent, "Books");
+    const bioLink = phone.querySelector(".instagram-biography a");
+    assert.equal(bioLink.textContent, "zebrabookclub.com");
+    assert.equal(bioLink.getAttribute("href"), "#top");
+    assert.equal(bioLink.target, "");
+    assert.ok(!raf);
+
+    const lean = () => phone.style.getPropertyValue("--phone-lean");
+    assert.equal(lean(), reduced ? "" : "-1.000");
+    top = 150; w.dispatchEvent(new w.Event("scroll"));
+    assert.equal(lean(), reduced ? "" : "0.000");
+    top = -250; w.dispatchEvent(new w.Event("scroll"));
+    assert.equal(lean(), reduced ? "" : "1.000");
+    top = 550; w.dispatchEvent(new w.Event("scroll"));
+    assert.equal(lean(), reduced ? "" : "-1.000");
+
+    intersect(true, 1);
+    if (reduced) {
+      assert.ok(!raf);
+    } else {
+      assert.equal(value("followers"), "0");
+      clock = 1400; raf(clock);
+      assert.equal(value("posts"), "41"); assert.equal(value("followers"), "1,558");
+      clock = 4000; raf(clock);
+      assert.equal(value("followers"), "4,450");
+      intersect(true, 0); assert.ok(!raf);
+      clock = 10000; intersect(true, 1);
+      clock = 12000; raf(clock);
+      assert.equal(value("followers"), "6,675");
+      clock = 14000; raf(clock);
     }
     assert.equal(value("followers"), "8,900"); assert.equal(value("posts"), "41");
     assert.equal(phone.querySelector('[data-ig-count="posts"] .visually-hidden').textContent, "41");
     assert.ok(delay > WEEK - 2000);
-    intersect(false); intersect(true); assert.equal(reads, 1); assert.equal(value("followers"), "8,900");
+    intersect(false, 0); intersect(true, 1); assert.equal(reads, 1); assert.equal(value("followers"), "8,900");
   });
 }

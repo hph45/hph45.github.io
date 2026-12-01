@@ -11,7 +11,7 @@
   >
   <link rel="stylesheet" href="styles.css?v=20261130.5">
   <link rel="stylesheet" href="/assets/page-motion.css">
-  <link rel="stylesheet" href="/assets/instagram-phone.css?v=20261201.1">
+  <link rel="stylesheet" href="/assets/instagram-phone.css?v=20261201.2">
   <link rel="stylesheet" href="/assets/match-countdown.css?v=20261024.1">
   <link rel="stylesheet" href="/assets/community-map.css?v=20261027.6">
 </head>
@@ -22,7 +22,7 @@
      spotify, /go/book/42, then redirect.
      That lets us count clicks server-side very
      reliably. -->
-<body>
+<body id="top" tabindex="-1">
   <div class="ticker" aria-label="Currently reading and recommended">
     <div class="ticker-track" id="ticker-track"></div>
   </div>
@@ -36,13 +36,13 @@
     </nav>
   </header>
 
-  <main id="top" tabindex="-1">
+  <main>
     <section class="hero section reveal is-visible home-community" id="community" data-match-countdown>
       <div class="hero-map-backdrop">
         <svg id="world-map" viewBox="0 0 1000 500" role="group" aria-label="Reader locations by city"><g id="map-content"><image href="/matchmaking/world-outline.svg" width="1000" height="500"/><g id="map-markers"></g></g></svg>
       </div>
       <h1 class="hero-title hero-title--outline hero-countdown-title">
-        <span class="hero-countdown-label" data-countdown-label>Next match in: 🦌🦓</span>
+        <span class="hero-countdown-label" data-countdown-label>Next match in:</span>
         <span class="match-countdown-clock hero-countdown-clock" data-countdown-clock role="timer" aria-live="off" aria-label="Time until the next matchmaking round">--:--:--:--</span>
       </h1>
       <p class="hero-cta">
@@ -154,7 +154,7 @@
           for books, events, and club updates.
         </p>
       </div>
-      <figure class="instagram-preview" data-instagram-endpoint="https://nvgwfygusjwjgqtlpnyf.supabase.co/functions/v1/instagram-profile">
+      <figure class="instagram-preview" data-instagram-endpoint="https://nvgwfygusjwjgqtlpnyf.supabase.co/functions/v1/instagram-profile" data-ig-checked-at="2026-12-01T19:16:14.514Z">
         <div class="instagram-phone" role="group" aria-label="Instagram profile for @zebrabookclub">
           <div class="instagram-screen">
             <div class="instagram-speaker" aria-hidden="true"></div>
@@ -169,9 +169,12 @@
                 </dl>
               </div>
               <p class="instagram-name">Henry</p>
-              <p class="instagram-bio">a page for every follower
+              <p class="instagram-biography">
+                <span class="instagram-bio">a page for every follower
 2,679 pages read
-book based matchmaking 👇</p>
+book based matchmaking 👇</span>
+                <a class="instagram-website" href="#top">zebrabookclub.com</a>
+              </p>
               <a class="instagram-open" href="https://www.instagram.com/zebrabookclub/" target="_blank" rel="noreferrer">View on Instagram <svg class="icon-arrow" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="/assets/icons.svg#arrow-up-right"/></svg></a>
             </div>
             <div class="instagram-grid">
@@ -185,7 +188,6 @@ book based matchmaking 👇</p>
             <div class="instagram-home-bar" aria-hidden="true"></div>
           </div>
         </div>
-        <figcaption>Updated <time datetime="2026-12-01T19:16:14.514Z">Dec 1, 2026</time></figcaption>
       </figure>
     </section>
 
@@ -250,8 +252,8 @@ book based matchmaking 👇</p>
     <p class="app-store-credit">Apple and the Apple logo are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc.</p>
   </footer>
   <script src="script.js?v=20261201.1"></script>
-  <script type="module" src="/assets/match-countdown.js?v=20261201.1"></script>
+  <script type="module" src="/assets/match-countdown.js?v=20261201.2"></script>
   <script type="module" src="/assets/community-map.js?v=20261102.2"></script>
-  <script type="module" src="/assets/instagram-phone.js?v=20261201.1"></script>
+  <script type="module" src="/assets/instagram-phone.js?v=20261201.2"></script>
 </body>
 </html>

@@ -4,6 +4,11 @@ import { readFile } from "node:fs/promises";
 import { Window } from "happy-dom";
 import { FIRST_MATCH_AT, NEXT_MATCH_AT, FINAL_MATCH_AT, ROUND_FOUR_AT, countdownParts, startMatchCountdown } from "../../assets/match-countdown.js";
 
+const pages = [
+  ["../../index.html", "Next match in:"],
+  ["../index.html", "Next match in: 🦌🦓"],
+];
+
 test("the first-match countdown targets midnight UTC and rolls through every unit", () => {
   assert.equal(new Date(FIRST_MATCH_AT).toISOString(), "2026-11-02T00:00:00.000Z");
   assert.equal(new Date(FIRST_MATCH_AT).getUTCDay(), 1);
@@ -50,12 +55,12 @@ test("Round 4 starts at Christmas midnight UTC and anchors the following 14-day 
 });
 
 test("both pages switch without reloading, preserve animated digits, and recover after a suspended tab", async t => {
-  for (const path of ["../../index.html", "../index.html"]) {
+  for (const [path, nextLabel] of pages) {
     const window = new Window({ settings: { disableCSSFileLoading: true, disableJavaScriptFileLoading: true, enableJavaScriptEvaluation: false } });
     t.after(() => window.happyDOM.close());
     window.document.write(await readFile(new URL(path, import.meta.url), "utf8"));
-    assert.ok(window.document.querySelector('script[src="/assets/match-countdown.js?v=20261201.1"]'), "each page requests the updated countdown module");
-    assert.equal(window.document.querySelector("[data-countdown-label]").textContent, "Next match in: 🦌🦓");
+    assert.ok(window.document.querySelector('script[src="/assets/match-countdown.js?v=20261201.2"]'), "each page requests the updated countdown module");
+    assert.equal(window.document.querySelector("[data-countdown-label]").textContent, nextLabel);
     const timers = new Map(); let id = 0, time = FIRST_MATCH_AT - 90061000, hidden = false;
     let releases = 0;
     window.addEventListener("matchmaking-round-start", () => { releases++; });
@@ -91,7 +96,7 @@ test("both pages switch without reloading, preserve animated digits, and recover
     time = FIRST_MATCH_AT; tick();
     assert.equal(releases, 1);
     assert.equal(parts(), "15:00:00:00");
-    assert.equal(label.textContent, "Next match in: 🦌🦓");
+    assert.equal(label.textContent, nextLabel);
     assert.equal(root.dataset.countdownPhase, "next");
     assert.equal(root.dataset.countdownState, "running");
     assert.match(clock.getAttribute("aria-label"), /^15 days,.*until the next matches\.$/);
@@ -107,7 +112,7 @@ test("both pages switch without reloading, preserve animated digits, and recover
     assert.equal(releases, 2);
     assert.equal(parts(), "14:00:00:00");
     assert.equal(root.dataset.countdownState, "running");
-    assert.equal(label.textContent, "Next match in: 🦌🦓");
+    assert.equal(label.textContent, nextLabel);
     assert.match(clock.getAttribute("aria-label"), /^14 days,.*until the next matches\.$/);
     assert.equal(timers.size, 1, "the timer continues toward the December deadline");
     assert.deepEqual([...clock.querySelectorAll(".countdown-digit")], digits, "the November transition preserves the animation elements");
@@ -119,7 +124,7 @@ test("both pages switch without reloading, preserve animated digits, and recover
     assert.equal(releases, 3);
     assert.equal(parts(), "24:00:00:00");
     assert.equal(root.dataset.countdownState, "running");
-    assert.equal(label.textContent, "Next match in: 🦌🦓");
+    assert.equal(label.textContent, nextLabel);
     assert.match(clock.getAttribute("aria-label"), /^24 days,.*until the next matches\.$/);
     assert.equal(timers.size, 1);
     time += 86400000; window.dispatchEvent(new window.Event("pageshow"));
@@ -145,7 +150,7 @@ test("both pages switch without reloading, preserve animated digits, and recover
 });
 
 test("fresh visits and older cached HTML start on the correct next-drop label and deadline", async t => {
-  for (const path of ["../../index.html", "../index.html"]) {
+  for (const [path, nextLabel] of pages) {
     for (const [time, expected] of [
       [FIRST_MATCH_AT, [15, 0, 0, 0]],
       [FIRST_MATCH_AT + 2 * 86400000, [13, 0, 0, 0]],
@@ -164,9 +169,10 @@ test("fresh visits and older cached HTML start on the correct next-drop label an
       const root = window.document.querySelector("[data-match-countdown]");
       const label = root.querySelector("[data-countdown-label]");
       label.removeAttribute("data-countdown-label"); // Previous HTML has the same stable class/ID.
+      label.textContent = "Next match in: 🦌🦓";
       const countdown = startMatchCountdown({ document: window.document, window, now: () => time });
       t.after(() => countdown.destroy());
-      assert.equal(label.textContent, "Next match in: 🦌🦓");
+      assert.equal(label.textContent, nextLabel);
       assert.equal(root.dataset.countdownPhase, "next");
       assert.deepEqual([...root.querySelectorAll(".countdown-value")].map(node => Number(node.textContent)), expected);
     }

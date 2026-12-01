@@ -1,6 +1,7 @@
 const WEEK = 7 * 24 * 60 * 60 * 1000;
+const FOLLOWER_DURATION = 8000;
+const POST_DURATION = 1400;
 const number = new Intl.NumberFormat("en-US");
-const date = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Los_Angeles" });
 const count = value => Number.isSafeInteger(value) && value >= 0;
 
 function publicImage(path, origin) {
@@ -15,54 +16,84 @@ export function startInstagramPhone(root, win = window) {
   const endpoint = root.dataset.instagramEndpoint;
   const origin = new URL(endpoint).origin;
   const motion = win.matchMedia("(prefers-reduced-motion: reduce)");
-  const timestamp = root.querySelector("time");
+  const counters = root.querySelector(".instagram-counts");
   const grid = root.querySelector(".instagram-grid");
   const stats = Object.fromEntries([...root.querySelectorAll("[data-ig-count]")].map(el => {
     const [display, reading] = el.children;
     const target = Number(reading.textContent.replaceAll(",", ""));
-    return [el.dataset.igCount, { display, reading, current: target, target }];
+    return [el.dataset.igCount, { display, reading, current: target, target, from: target, elapsed: 0 }];
   }));
   const animated = [stats.posts, stats.followers];
-  let visible = false, started = false, loading = false, frame = 0, timer = 0, nextRead = 0;
+  let visible = false, countersVisible = false, started = false, frame = 0, lastFrameAt = 0;
+  let loading = false, timer = 0, nextRead = 0;
 
   function display(stat, value) {
     stat.current = value;
     const text = number.format(value);
     if (stat.display.textContent !== text) stat.display.textContent = text;
   }
-  function finish() {
+  function pauseCounts() {
     win.cancelAnimationFrame(frame);
-    for (const stat of animated) display(stat, stat.target);
+    frame = 0;
   }
-  function animate(first = false) {
-    win.cancelAnimationFrame(frame);
-    if (motion.matches || !visible || doc.hidden) return finish();
-    if (first) for (const stat of animated) display(stat, 0);
-    const from = animated.map(stat => stat.current);
-    const start = win.performance.now();
-    function step(time) {
-      const progress = Math.min(1, Math.max(0, (time - start) / 1400));
-      const eased = 1 - (1 - progress) ** 3;
-      animated.forEach((stat, i) => display(stat, Math.round(from[i] + (stat.target - from[i]) * eased)));
-      if (progress < 1) frame = win.requestAnimationFrame(step);
+  const countsMoving = () => animated.some(stat => stat.current !== stat.target);
+  function step(time) {
+    const delta = Math.max(0, time - lastFrameAt);
+    lastFrameAt = time;
+    for (const stat of animated) {
+      if (stat.current === stat.target) continue;
+      stat.elapsed += delta;
+      const progress = stat === stats.followers
+        ? Math.min(1, stat.elapsed / FOLLOWER_DURATION)
+        : 1 - (1 - Math.min(1, stat.elapsed / POST_DURATION)) ** 3;
+      display(stat, Math.round(stat.from + (stat.target - stat.from) * progress));
     }
-    frame = win.requestAnimationFrame(step);
+    frame = countsMoving() ? win.requestAnimationFrame(step) : 0;
+  }
+  function syncCounts() {
+    if (motion.matches) {
+      pauseCounts();
+      for (const stat of animated) display(stat, stat.target);
+      if (countersVisible) started = true;
+      return;
+    }
+    if (!visible || !countersVisible || doc.hidden) return pauseCounts();
+    if (!started) {
+      started = true;
+      for (const stat of animated) {
+        stat.from = 0;
+        stat.elapsed = 0;
+        display(stat, 0);
+      }
+    }
+    if (!frame && countsMoving()) {
+      lastFrameAt = win.performance.now();
+      frame = win.requestAnimationFrame(step);
+    }
+  }
+
+  function tiltPhone() {
+    if (!visible || motion.matches || doc.hidden || !win.innerHeight) return;
+    const { top, height } = root.getBoundingClientRect();
+    const distanceFromCenter = win.innerHeight / 2 - (top + height / 2);
+    const lean = Math.max(-1, Math.min(1, distanceFromCenter / (win.innerHeight * 0.42)));
+    root.style.setProperty("--phone-lean", lean.toFixed(3));
   }
 
   function render(profile) {
     const observed = Date.parse(profile.checkedAt);
     if (profile.username !== "zebrabookclub" || !count(profile.followers) || !count(profile.posts) ||
-        !Number.isFinite(observed) || observed < Date.parse(timestamp.dateTime) || !Array.isArray(profile.tiles)) return;
-    const changed = stats.posts.target !== profile.posts || stats.followers.target !== profile.followers;
+        !Number.isFinite(observed) || observed < Date.parse(root.dataset.igCheckedAt) || !Array.isArray(profile.tiles)) return;
     for (const [key, stat] of Object.entries(stats)) {
-      if (!count(profile[key])) continue;
+      if (!count(profile[key]) || profile[key] === stat.target) continue;
+      stat.from = stat.current;
+      stat.elapsed = 0;
       stat.target = profile[key];
       stat.reading.textContent = number.format(stat.target);
       if (key === "following") display(stat, stat.target);
     }
-    if (changed) animate();
-    timestamp.dateTime = profile.checkedAt;
-    timestamp.textContent = date.format(observed);
+    root.dataset.igCheckedAt = profile.checkedAt;
+    syncCounts();
     if (typeof profile.name === "string") root.querySelector(".instagram-name").textContent = profile.name;
     if (typeof profile.bio === "string") root.querySelector(".instagram-bio").textContent = profile.bio;
     const avatar = publicImage(profile.avatar, origin);
@@ -98,7 +129,6 @@ export function startInstagramPhone(root, win = window) {
   async function check() {
     win.clearTimeout(timer);
     if (!visible || doc.hidden || loading) return;
-    if (!started) { started = true; animate(true); }
     if (Date.now() >= nextRead) {
       loading = true;
       try {
@@ -111,27 +141,35 @@ export function startInstagramPhone(root, win = window) {
         const delay = Date.parse(profile.nextCheckAt) - Date.now();
         nextRead = Date.now() + (Number.isFinite(delay) ? Math.max(60000, Math.min(WEEK, delay)) : WEEK);
       } catch {
-        // Keep the last verified numbers and their date when the endpoint cannot be reached.
+        // Keep the last verified numbers when the endpoint cannot be reached.
         nextRead = Date.now() + 60 * 60 * 1000;
       } finally { loading = false; }
     }
     if (visible && !doc.hidden) timer = win.setTimeout(check, Math.max(1000, nextRead - Date.now()));
   }
   function visibility() {
-    if (visible && !doc.hidden) { void check(); return; }
-    win.clearTimeout(timer);
-    if (started) finish();
+    syncCounts();
+    tiltPhone();
+    if (visible && !doc.hidden) void check();
+    else win.clearTimeout(timer);
   }
   doc.addEventListener("visibilitychange", visibility);
-  motion.addEventListener("change", () => { if (motion.matches && started) finish(); });
+  motion.addEventListener("change", visibility);
+  win.addEventListener("scroll", tiltPhone, { passive: true });
+  win.addEventListener("resize", tiltPhone);
   win.addEventListener("pageshow", visibility);
-  win.addEventListener("pagehide", () => { win.clearTimeout(timer); if (started) finish(); });
+  win.addEventListener("pagehide", () => { win.clearTimeout(timer); pauseCounts(); });
   if ("IntersectionObserver" in win) {
-    new win.IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
+    const observer = new win.IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (entry.target === root) visible = entry.isIntersecting;
+        if (entry.target === counters) countersVisible = entry.isIntersecting && entry.intersectionRatio >= 0.5;
+      }
       visibility();
-    }).observe(root);
-  } else { visible = true; visibility(); }
+    }, { threshold: [0, 0.5] });
+    observer.observe(root);
+    observer.observe(counters);
+  } else { visible = countersVisible = true; visibility(); }
 }
 
 if (typeof document !== "undefined") {

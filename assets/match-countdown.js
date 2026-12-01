@@ -24,6 +24,7 @@ export function startMatchCountdown({ document, window, now = Date.now }) {
     const clock = root.querySelector("[data-countdown-clock]");
     // The class/ID fallback also supports HTML cached before this update.
     const label = root.querySelector("[data-countdown-label], .hero-countdown-label, #match-launch-title");
+    const nextLabel = label?.id === "match-launch-title" ? "Next match in: 🦌🦓" : "Next match in:";
     clock.setAttribute("role", "timer");
     clock.setAttribute("aria-live", "off");
     const values = [];
@@ -45,7 +46,7 @@ export function startMatchCountdown({ document, window, now = Date.now }) {
       values.push({ value, firstIndex: letterIndex }); letterIndex += 2;
       group.append(value, label); clock.append(group);
     }
-    return { root, clock, label, values };
+    return { root, clock, label, nextLabel, values };
   });
   let timer, lastDeadline, destroyed = false;
   function pause() { window.clearTimeout(timer); }
@@ -56,8 +57,8 @@ export function startMatchCountdown({ document, window, now = Date.now }) {
     const phase = time < FIRST_MATCH_AT ? "first" : "next";
     const crossedDeadline = lastDeadline !== undefined && deadline > lastDeadline;
     lastDeadline = Math.max(lastDeadline ?? deadline, deadline);
-    for (const { root, clock, label, values } of clocks) {
-      const heading = phase === "first" ? "First match in:" : "Next match in: 🦌🦓";
+    for (const { root, clock, label, nextLabel, values } of clocks) {
+      const heading = phase === "first" ? "First match in:" : nextLabel;
       if (label && label.textContent !== heading) label.textContent = heading;
       root.dataset.countdownPhase = phase;
       root.dataset.countdownState = "running";
