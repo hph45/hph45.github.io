@@ -20,7 +20,9 @@ function inspectPage(path, html, headers) {
   let content;
   switch (path) {
     case "/":
-      content = doc.title === "Zebra Book Club" && doc.querySelector('a[href="/matchmaking/"]');
+      content = /Zebra Book Club/.test(doc.title) && /book reviews/i.test(doc.title) && /matchmaking/i.test(doc.title)
+        && doc.querySelector('a[href="/matchmaking/"]') && doc.querySelector('script[type="application/ld+json"]')
+        && doc.querySelector('#reviews-grid .review-card:not(.review-card--placeholder) h3');
       break;
     case "/matchmaking/":
       content = guestLinks.length === 1 && guestLinks[0].closest("#welcome-view") && /book-based matchmaking/i.test(doc.title);
@@ -37,7 +39,7 @@ function inspectPage(path, html, headers) {
       content = /favorite books/i.test(doc.body.textContent) && doc.querySelector('script[type="application/ld+json"]');
       break;
   }
-  const expectedCanonical = path === "/" || canonical === `https://zebrabookclub.com${path}`;
+  const expectedCanonical = canonical === `https://zebrabookclub.com${path}`;
   const guestEntry = path === "/matchmaking/" || guestLinks.length === 0;
   return { title: doc.title, canonical, noindex, pass: Boolean(content && expectedCanonical && guestEntry && !noindex) };
 }

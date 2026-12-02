@@ -1,6 +1,7 @@
 import { copyFile, lstat, mkdir, readdir, realpath, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { prerenderHomeReviews } from "./prerender-home-reviews.mjs";
 
 // Publish only website assets. Never upload the repository root: it contains
 // local private matching files, database tooling, tests, and development state.
@@ -38,6 +39,7 @@ export async function buildPages(source, destination) {
     }
   };
   for (const relative of PUBLIC_DIRECTORIES) await directory(relative);
+  await prerenderHomeReviews(destination);
   await writeFile(join(destination, ".nojekyll"), "");
 }
 

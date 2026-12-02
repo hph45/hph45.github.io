@@ -4,14 +4,50 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel="icon" type="image/jpeg" href="zebra%20white.jpeg">
-  <title>Zebra Book Club</title>
+  <title>Zebra Book Club | Book Reviews &amp; Matchmaking for Readers</title>
   <meta
     name="description"
-    content="Book-based matchmaking is now live! Join Zebra Book Club to meet through the books you love."
+    content="Explore book reviews and reading lists, or meet people through your favorite books. Free matchmaking for friendship, dating, and business connections."
   >
+  <link rel="canonical" href="https://zebrabookclub.com/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Zebra Book Club">
+  <meta property="og:title" content="Zebra Book Club | Book Reviews &amp; Matchmaking for Readers">
+  <meta property="og:description" content="Explore book reviews and reading lists, or meet people through your favorite books. Free matchmaking for friendship, dating, and business connections.">
+  <meta property="og:url" content="https://zebrabookclub.com/">
+  <meta property="og:image" content="https://zebrabookclub.com/assets/homepage-share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Zebra Book Club crest beside the words Zebra Book Club. Book reviews and matchmaking for readers.">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "WebSite",
+          "@id": "https://zebrabookclub.com/#website",
+          "url": "https://zebrabookclub.com/",
+          "name": "Zebra Book Club",
+          "publisher": { "@id": "https://zebrabookclub.com/#organization" }
+        },
+        {
+          "@type": "Organization",
+          "@id": "https://zebrabookclub.com/#organization",
+          "name": "Zebra Book Club",
+          "url": "https://zebrabookclub.com/",
+          "logo": "https://zebrabookclub.com/logo.png",
+          "sameAs": [
+            "https://www.instagram.com/zebrabookclub/",
+            "https://apps.apple.com/us/app/zebra-book-club/id6834296979"
+          ]
+        }
+      ]
+    }
+  </script>
   <link rel="stylesheet" href="styles.css?v=20261130.5">
   <link rel="stylesheet" href="/assets/page-motion.css">
-  <link rel="stylesheet" href="/assets/instagram-phone.css?v=20261201.2">
+  <link rel="stylesheet" href="/assets/instagram-phone.css?v=20261201.3">
   <link rel="stylesheet" href="/assets/match-countdown.css?v=20261024.1">
   <link rel="stylesheet" href="/assets/community-map.css?v=20261027.6">
 </head>
@@ -42,8 +78,8 @@
         <svg id="world-map" viewBox="0 0 1000 500" role="group" aria-label="Reader locations by city"><g id="map-content"><image href="/matchmaking/world-outline.svg" width="1000" height="500"/><g id="map-markers"></g></g></svg>
       </div>
       <h1 class="hero-title hero-title--outline hero-countdown-title">
-        <span class="hero-countdown-label" data-countdown-label>Next match in:</span>
-        <span class="match-countdown-clock hero-countdown-clock" data-countdown-clock role="timer" aria-live="off" aria-label="Time until the next matchmaking round">--:--:--:--</span>
+        <span class="hero-countdown-label" data-countdown-label data-nosnippet>Next match in:</span>
+        <span class="match-countdown-clock hero-countdown-clock" data-countdown-clock data-nosnippet role="timer" aria-live="off" aria-label="Time until the next matchmaking round">--:--:--:--</span>
       </h1>
       <p class="hero-cta">
         <a class="info-link" href="/matchmaking/">Matchmaking platform <svg class="icon-arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="/assets/icons.svg#arrow-up-right"/></svg></a>
@@ -133,10 +169,14 @@
           </span>
         </div>
         <div class="reviews-grid" id="reviews-grid" aria-live="polite">
-          <article class="review-card review-card--placeholder">
-            <p class="review-meta">Loading reviews</p>
-            <h3>Fetching the latest Zebra ratings.</h3>
-          </article>
+          <!-- published review cards -->
+          <article class="review-card"><div class="review-header"><p class="review-meta">Currently reading</p></div><h3>War and Peace</h3><p class="review-meta">Leo Tolstoy</p><a class="review-link" href="https://www.amazon.com/dp/0140447938?tag=zebrabookclub-20" target="_blank" rel="noreferrer">View book</a><img class="review-cover" src="./assets/review-covers/current.jpg?v=War%20and%20Peace" alt="" loading="lazy" decoding="async"></article>
+          <article class="review-card"><div class="review-header"><p class="review-meta">Book #33</p><div class="review-marker"><p class="review-tag">Recommended</p></div></div><h3>Red Rising</h3><p class="review-meta">Pierce Brown</p><p class="review-rating">🦓🦓🦓🦓</p><p class="review-date">2025</p><a class="review-link" href="https://amzn.to/4xeCJ0q" target="_blank" rel="noreferrer">View book</a><img class="review-cover" src="./assets/review-covers/review-33.jpg" alt="" loading="lazy" decoding="async"></article>
+          <article class="review-card"><div class="review-header"><p class="review-meta">Book #21</p><div class="review-marker"><p class="review-tag">Recommended</p></div></div><h3>The Count of Monte Cristo</h3><p class="review-meta">Alexandre Dumas</p><p class="review-rating">🦓🦓🦓🦓🦓</p><p class="review-date">2025</p><a class="review-link" href="https://amzn.to/3PfRXBk" target="_blank" rel="noreferrer">View book</a><img class="review-cover" src="./assets/review-covers/review-21.jpg" alt="" loading="lazy" decoding="async"></article>
+          <article class="review-card"><div class="review-header"><p class="review-meta">Book #73</p></div><h3>Cat's Cradle</h3><p class="review-meta">Kurt Vonnegut</p><p class="review-rating">🦓🦓🦓🦓🦓</p><p class="review-date">11/25/2026</p><a class="review-link" href="https://www.amazon.com/dp/038533348X?tag=zebrabookclub-20" target="_blank" rel="noreferrer">View book</a><img class="review-cover" src="./assets/review-covers/review-73.jpg" alt="" loading="lazy" decoding="async"></article>
+          <article class="review-card"><div class="review-header"><p class="review-meta">Book #72</p></div><h3>The Dog Stars</h3><p class="review-meta">Peter Heller</p><p class="review-rating">🦓🦓</p><p class="review-date">11/15/2026</p><a class="review-link" href="https://www.amazon.com/dp/0307950476?tag=zebrabookclub-20" target="_blank" rel="noreferrer">View book</a><img class="review-cover" src="./assets/review-covers/review-72.jpg" alt="" loading="lazy" decoding="async"></article>
+          <article class="review-card"><div class="review-header"><p class="review-meta">Book #71</p></div><h3>Absalom, Absalom!</h3><p class="review-meta">William Faulkner</p><p class="review-rating">🦓🦓🦓</p><p class="review-date">11/13/2026</p><a class="review-link" href="https://www.amazon.com/dp/0679732187?tag=zebrabookclub-20" target="_blank" rel="noreferrer">View book</a><img class="review-cover" src="./assets/review-covers/review-71.jpg" alt="" loading="lazy" decoding="async"></article>
+          <!-- /published review cards -->
         </div>
         <button class="show-more-button" id="reviews-toggle" type="button" hidden>
           Show more
@@ -156,36 +196,70 @@
       </div>
       <figure class="instagram-preview" data-instagram-endpoint="https://nvgwfygusjwjgqtlpnyf.supabase.co/functions/v1/instagram-profile" data-ig-checked-at="2026-12-01T19:16:14.514Z">
         <div class="instagram-phone" role="group" aria-label="Instagram profile for @zebrabookclub">
-          <div class="instagram-screen">
-            <div class="instagram-speaker" aria-hidden="true"></div>
-            <div class="instagram-profile">
-              <a class="instagram-handle" href="https://www.instagram.com/zebrabookclub/" target="_blank" rel="noreferrer">@zebrabookclub</a>
-              <div class="instagram-summary">
-                <img class="instagram-avatar" src="/assets/instagram/avatar.jpg" alt="" width="62" height="62" loading="lazy">
-                <dl class="instagram-counts">
-                  <div><dt>posts</dt><dd data-ig-count="posts"><span aria-hidden="true">34</span><span class="visually-hidden">34</span></dd></div>
-                  <div><dt>followers</dt><dd data-ig-count="followers"><span aria-hidden="true">8,466</span><span class="visually-hidden">8,466</span></dd></div>
-                  <div><dt>following</dt><dd data-ig-count="following"><span aria-hidden="true">35</span><span class="visually-hidden">35</span></dd></div>
-                </dl>
+          <div class="iphone-band" aria-hidden="true">
+            <div class="iphone-edge iphone-top-edge"></div>
+            <div class="iphone-edge iphone-right-edge"><i class="iphone-side-button"></i></div>
+            <div class="iphone-edge iphone-bottom-edge"><i class="iphone-port"></i></div>
+            <div class="iphone-edge iphone-left-edge"><i class="iphone-action-button"></i><i class="iphone-volume-up"></i><i class="iphone-volume-down"></i></div>
+          </div>
+          <div class="iphone-glass">
+            <i class="iphone-earpiece" aria-hidden="true"></i>
+            <div class="instagram-screen">
+              <div class="iphone-status" aria-hidden="true">
+                <span>9:41</span><i class="iphone-island"></i>
+                <svg viewBox="0 0 65 14"><use href="/assets/instagram-ui.svg#status"/></svg>
               </div>
-              <p class="instagram-name">Henry</p>
-              <p class="instagram-biography">
-                <span class="instagram-bio">a page for every follower
+              <div class="instagram-toolbar">
+                <a class="instagram-back" href="#top" aria-label="Back to the homepage"><svg aria-hidden="true"><use href="/assets/instagram-ui.svg#back"/></svg></a>
+                <a class="instagram-handle" href="https://www.instagram.com/zebrabookclub/" target="_blank" rel="noreferrer">zebrabookclub</a>
+                <details class="instagram-menu">
+                  <summary aria-label="Profile options"><svg aria-hidden="true"><use href="/assets/instagram-ui.svg#more"/></svg></summary>
+                  <a href="https://www.instagram.com/zebrabookclub/" target="_blank" rel="noreferrer">Open in Instagram</a>
+                </details>
+              </div>
+              <div class="instagram-profile">
+                <div class="instagram-summary">
+                  <img class="instagram-avatar" src="/assets/instagram/avatar.jpg" alt="" width="62" height="62" loading="lazy">
+                  <dl class="instagram-counts">
+                    <div><dt>posts</dt><dd data-ig-count="posts"><span aria-hidden="true">34</span><span class="visually-hidden">34</span></dd></div>
+                    <div><dt>followers</dt><dd data-ig-count="followers"><span aria-hidden="true">8,466</span><span class="visually-hidden">8,466</span></dd></div>
+                    <div><dt>following</dt><dd data-ig-count="following"><span aria-hidden="true">35</span><span class="visually-hidden">35</span></dd></div>
+                  </dl>
+                </div>
+                <p class="instagram-name">Henry</p>
+                <p class="instagram-biography">
+                  <span class="instagram-bio">a page for every follower
 2,679 pages read
 book based matchmaking 👇</span>
-                <a class="instagram-website" href="#top">zebrabookclub.com</a>
-              </p>
-              <a class="instagram-open" href="https://www.instagram.com/zebrabookclub/" target="_blank" rel="noreferrer">View on Instagram <svg class="icon-arrow" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="/assets/icons.svg#arrow-up-right"/></svg></a>
+                  <a class="instagram-website" href="#top"><svg aria-hidden="true"><use href="/assets/instagram-ui.svg#link"/></svg>zebrabookclub.com</a>
+                </p>
+                <div class="instagram-actions">
+                  <a class="instagram-open" href="https://www.instagram.com/zebrabookclub/" target="_blank" rel="noreferrer" aria-label="Follow @zebrabookclub on Instagram">Follow</a>
+                  <a href="https://ig.me/m/zebrabookclub" target="_blank" rel="noreferrer" aria-label="Message @zebrabookclub on Instagram">Message</a>
+                </div>
+              </div>
+              <nav class="instagram-tabs" aria-label="Instagram profile views">
+                <a class="instagram-current" href="https://www.instagram.com/zebrabookclub/" target="_blank" rel="noreferrer" aria-label="View posts on Instagram"><svg aria-hidden="true"><use href="/assets/instagram-ui.svg#grid"/></svg></a>
+                <a href="https://www.instagram.com/zebrabookclub/reels/" target="_blank" rel="noreferrer" aria-label="View reels on Instagram"><svg aria-hidden="true"><use href="/assets/instagram-ui.svg#reels"/></svg></a>
+                <a href="https://www.instagram.com/zebrabookclub/tagged/" target="_blank" rel="noreferrer" aria-label="View tagged posts on Instagram"><svg aria-hidden="true"><use href="/assets/instagram-ui.svg#tagged"/></svg></a>
+              </nav>
+              <div class="instagram-grid">
+                <a href="https://www.instagram.com/p/DgYppclJdds/" target="_blank" rel="noreferrer"><img src="/assets/instagram/DgYppclJdds.jpg" alt="If you want to meet someone who also reads, look no further" loading="lazy"><svg class="instagram-video-mark" aria-hidden="true"><use href="/assets/instagram-ui.svg#video"/></svg></a>
+                <a href="https://www.instagram.com/p/DgYm3X6JnJT/" target="_blank" rel="noreferrer"><img src="/assets/instagram/DgYm3X6JnJT.jpg" alt="Round three!" loading="lazy"><svg class="instagram-video-mark" aria-hidden="true"><use href="/assets/instagram-ui.svg#video"/></svg></a>
+                <a href="https://www.instagram.com/p/DgWtOi1vYMw/" target="_blank" rel="noreferrer"><img src="/assets/instagram/DgWtOi1vYMw.jpg" alt="New series on bookmaxxing" loading="lazy"><svg class="instagram-video-mark" aria-hidden="true"><use href="/assets/instagram-ui.svg#video"/></svg></a>
+                <a href="https://www.instagram.com/p/DgMTQ8lPXnL/" target="_blank" rel="noreferrer"><img src="/assets/instagram/DgMTQ8lPXnL.jpg" alt="Suggestions for the matchmaking site" loading="lazy"><svg class="instagram-video-mark" aria-hidden="true"><use href="/assets/instagram-ui.svg#video"/></svg></a>
+                <a href="https://www.instagram.com/p/DgF6-IEvkXr/" target="_blank" rel="noreferrer"><img src="/assets/instagram/DgF6-IEvkXr.jpg" alt="A post celebrating 8,255 followers" loading="lazy"><svg class="instagram-video-mark" aria-hidden="true"><use href="/assets/instagram-ui.svg#video"/></svg></a>
+                <a href="https://www.instagram.com/p/DgBu-nMOifK/" target="_blank" rel="noreferrer"><img src="/assets/instagram/DgBu-nMOifK.jpg" alt="Open this Zebra Book Club post on Instagram" loading="lazy"><svg class="instagram-video-mark" aria-hidden="true"><use href="/assets/instagram-ui.svg#video"/></svg></a>
+              </div>
+              <nav class="instagram-dock" aria-label="Open in Instagram">
+                <a href="https://www.instagram.com/" target="_blank" rel="noreferrer" aria-label="Instagram home"><svg aria-hidden="true"><use href="/assets/instagram-ui.svg#home"/></svg></a>
+                <a href="https://www.instagram.com/reels/" target="_blank" rel="noreferrer" aria-label="Instagram reels"><svg aria-hidden="true"><use href="/assets/instagram-ui.svg#reels"/></svg></a>
+                <a href="https://www.instagram.com/direct/inbox/" target="_blank" rel="noreferrer" aria-label="Instagram inbox"><svg aria-hidden="true"><use href="/assets/instagram-ui.svg#send"/></svg></a>
+                <a href="https://www.instagram.com/explore/" target="_blank" rel="noreferrer" aria-label="Explore Instagram"><svg aria-hidden="true"><use href="/assets/instagram-ui.svg#search"/></svg></a>
+                <a href="https://www.instagram.com/zebrabookclub/" target="_blank" rel="noreferrer" aria-label="Zebra Book Club on Instagram"><svg aria-hidden="true"><use href="/assets/instagram-ui.svg#profile"/></svg></a>
+              </nav>
+              <div class="instagram-home-bar" aria-hidden="true"></div>
             </div>
-            <div class="instagram-grid">
-              <a href="https://www.instagram.com/p/DgYppclJdds/" target="_blank" rel="noreferrer"><img src="/assets/instagram/DgYppclJdds.jpg" alt="If you want to meet someone who also reads, look no further" loading="lazy"></a>
-              <a href="https://www.instagram.com/p/DgYm3X6JnJT/" target="_blank" rel="noreferrer"><img src="/assets/instagram/DgYm3X6JnJT.jpg" alt="Round three!" loading="lazy"></a>
-              <a href="https://www.instagram.com/p/DgWtOi1vYMw/" target="_blank" rel="noreferrer"><img src="/assets/instagram/DgWtOi1vYMw.jpg" alt="New series on bookmaxxing" loading="lazy"></a>
-              <a href="https://www.instagram.com/p/DgMTQ8lPXnL/" target="_blank" rel="noreferrer"><img src="/assets/instagram/DgMTQ8lPXnL.jpg" alt="Suggestions for the matchmaking site" loading="lazy"></a>
-              <a href="https://www.instagram.com/p/DgF6-IEvkXr/" target="_blank" rel="noreferrer"><img src="/assets/instagram/DgF6-IEvkXr.jpg" alt="A post celebrating 8,255 followers" loading="lazy"></a>
-              <a href="https://www.instagram.com/p/DgBu-nMOifK/" target="_blank" rel="noreferrer"><img src="/assets/instagram/DgBu-nMOifK.jpg" alt="Open this Zebra Book Club post on Instagram" loading="lazy"></a>
-            </div>
-            <div class="instagram-home-bar" aria-hidden="true"></div>
           </div>
         </div>
       </figure>
@@ -251,9 +325,9 @@ book based matchmaking 👇</span>
     <nav class="legal-links" aria-label="Legal"><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></nav>
     <p class="app-store-credit">Apple and the Apple logo are trademarks of Apple Inc., registered in the U.S. and other countries. App Store is a service mark of Apple Inc.</p>
   </footer>
-  <script src="script.js?v=20261201.1"></script>
+  <script type="module" src="script.js?v=20261201.2"></script>
   <script type="module" src="/assets/match-countdown.js?v=20261201.2"></script>
   <script type="module" src="/assets/community-map.js?v=20261102.2"></script>
-  <script type="module" src="/assets/instagram-phone.js?v=20261201.2"></script>
+  <script type="module" src="/assets/instagram-phone.js?v=20261201.3"></script>
 </body>
 </html>

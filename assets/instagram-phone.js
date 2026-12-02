@@ -11,8 +11,40 @@ function publicImage(path, origin) {
   return path.startsWith(prefix) && /^[\w-]+\.(jpg|png|webp)$/.test(path.slice(prefix.length)) ? path : null;
 }
 
+// Each rounded corner continues the two straight metal rails around a quarter circle.
+// Chords sit on the rail surface and overlap by a fraction of a pixel to avoid hairline seams.
+function buildCaseCorners(band) {
+  if (!band || band.querySelector(".iphone-corner")) return;
+  const doc = band.ownerDocument;
+  const segments = 9;
+  const halfStep = Math.PI / (4 * segments);
+  const radius = 50 * Math.cos(halfStep);
+  const width = 100 * Math.sin(halfStep);
+  const fragment = doc.createDocumentFragment();
+  const corners = [["right", "top"], ["right", "bottom"], ["left", "bottom"], ["left", "top"]];
+  for (const [quarter, [horizontal, vertical]] of corners.entries()) {
+    const corner = doc.createElement("div");
+    corner.className = "iphone-corner";
+    corner.style.setProperty("--half-arc", `${halfStep}rad`);
+    corner.style[horizontal] = corner.style[vertical] = "0";
+    for (let segment = 0; segment < segments; segment++) {
+      const angle = quarter * Math.PI / 2 + (2 * segment + 1) * halfStep;
+      const facet = doc.createElement("i");
+      facet.className = "iphone-edge";
+      facet.style.width = `calc(${width}% + 0.6px)`;
+      facet.style.left = `${50 + radius * Math.sin(angle)}%`;
+      facet.style.top = `${50 - radius * Math.cos(angle)}%`;
+      facet.style.setProperty("--edge-angle", `${angle}rad`);
+      corner.append(facet);
+    }
+    fragment.append(corner);
+  }
+  band.append(fragment);
+}
+
 export function startInstagramPhone(root, win = window) {
   const doc = root.ownerDocument;
+  buildCaseCorners(root.querySelector(".iphone-band"));
   const endpoint = root.dataset.instagramEndpoint;
   const origin = new URL(endpoint).origin;
   const motion = win.matchMedia("(prefers-reduced-motion: reduce)");

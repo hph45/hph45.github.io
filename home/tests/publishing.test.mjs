@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, readFile, readdir, symlink, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { Window } from "happy-dom";
 import { fetchPublicSnapshot, writePublicSnapshot } from "../../scripts/refresh-public-map.mjs";
 import { buildPages, PUBLIC_FILES } from "../../scripts/build-pages.mjs";
 
@@ -36,13 +37,32 @@ test("failed, stale, and malformed snapshots never replace a known-good publicat
 
 test("the Pages artifact contains public assets and excludes private snapshots and database tooling", async t => {
   const root = await temporary(t), source = join(root, "source"), destination = join(root, "site");
+  const contents = {
+    "index.html": '<div id="reviews-grid">\n<!-- published review cards -->\nold content\n<!-- /published review cards -->\n</div>',
+    "book_club_current.csv": "Status,Author,Title,Note,Link\nCurrently reading,A,Current\nNext week,B,Next",
+    "recommended_reviews.csv": "episode\n2\n1",
+    "reviews.csv": 'Ep. #,Author,Title,Rating,#,Date,Link\n7,A,Newest,🦓,1\n6,B,Sixth,🦓🦓,2\n5,C,Fifth\n2,D,"Two, with <i> & signs",🦓🦓🦓,3\n1,E,One'
+  };
   const files = [...PUBLIC_FILES, "assets/icons.svg", "assets/review-covers/sources.csv", "matchmaking/data/books.hash.json",
     ".matchmaking-private/members.json", "supabase/migrations/private.sql", ".env", ".DS_Store", "assets/.secret", "matchmaking/src/app.js"];
-  for (const file of files) { await mkdir(dirname(join(source, file)), { recursive: true }); await writeFile(join(source, file), "fixture"); }
+  for (const file of files) {
+    await mkdir(dirname(join(source, file)), { recursive: true });
+    await writeFile(join(source, file), contents[file] ?? "fixture");
+  }
   await buildPages(source, destination);
   assert.equal(await readFile(join(destination, "support/index.html"), "utf8"), "fixture", "The App Store support route must be published");
-  for (const file of [...PUBLIC_FILES, "assets/icons.svg", "assets/review-covers/sources.csv", "matchmaking/data/books.hash.json"])
-    assert.equal(await readFile(join(destination, file), "utf8"), "fixture");
+  for (const file of [...PUBLIC_FILES, "assets/icons.svg", "assets/review-covers/sources.csv", "matchmaking/data/books.hash.json"]) {
+    if (file !== "index.html") assert.equal(await readFile(join(destination, file), "utf8"), contents[file] ?? "fixture");
+  }
+  const window = new Window();
+  t.after(() => window.happyDOM.close());
+  const page = new window.DOMParser().parseFromString(await readFile(join(destination, "index.html"), "utf8"), "text/html");
+  const cards = [...page.querySelectorAll("#reviews-grid article.review-card")];
+  assert.deepEqual(cards.map(card => card.querySelector("h3").textContent), ["Next", "Current", "Two, with <i> & signs", "One", "Newest", "Sixth"]);
+  assert.equal(cards[2].querySelector("i"), null);
+  assert.equal(cards[2].querySelector(".review-tag").textContent, "Recommended");
+  assert.equal(cards[2].querySelector(".review-rating").textContent, "🦓🦓🦓");
+  assert.equal(await readFile(join(source, "index.html"), "utf8"), contents["index.html"]);
   for (const file of [".matchmaking-private", "supabase", ".env", ".DS_Store", "assets/.secret", "matchmaking/src"])
     await assert.rejects(readFile(join(destination, file)), error => error.code === "ENOENT");
   assert.equal((await readdir(destination)).includes(".nojekyll"), true);

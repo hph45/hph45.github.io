@@ -1,3 +1,5 @@
+import { INITIAL_REVIEW_COUNT, buildHomeReviews, createReviewCard, parseCsv, parseReadingQueue } from "./assets/home-reviews.js";
+
 const tickerTrack = document.querySelector("#ticker-track");
 const BOOK_CLUB_CURRENT_CSV_URL = "./book_club_current.csv";
 const TBR_CSV_URL = "./tbr.csv";
@@ -67,27 +69,7 @@ function loadReadingQueue() {
         }
         return response.text();
       })
-      .then((csv) => {
-        const rows = parseCsv(csv);
-        const headerIndex = rows.findIndex(
-          (row) => row[0]?.trim().toLowerCase() === "status"
-        );
-
-        if (headerIndex === -1) {
-          throw new Error("Reading queue header row not found");
-        }
-
-        return rows
-          .slice(headerIndex + 1)
-          .map((row) => ({
-            status: row[0]?.trim(),
-            author: row[1]?.trim(),
-            title: row[2]?.trim(),
-            note: row[3]?.trim(),
-            link: row[4]?.trim(),
-          }))
-          .filter((book) => book.status && book.author && book.title);
-      });
+      .then(parseReadingQueue);
   }
 
   return readingQueuePromise;
@@ -156,12 +138,10 @@ const tbrClose = document.querySelector("#tbr-close");
 const tbrSearch = document.querySelector("#tbr-search");
 const tbrCount = document.querySelector("#tbr-count");
 const tbrList = document.querySelector("#tbr-list");
-const INITIAL_REVIEW_COUNT = 6;
 const REVIEWS_CSV_URL = "./reviews.csv";
 const RECOMMENDED_REVIEWS_CSV_URL = "./recommended_reviews.csv";
 const EVENTS_CSV_URL = "./events.csv";
 let allReviews = [];
-let recommendedReviewNotes = new Map();
 let reviewsExpanded = false;
 let eventsAutoScrollFrame = null;
 let allTbrBooks = [];
@@ -434,51 +414,6 @@ function moveEvents(direction) {
   });
 }
 
-function parseCsv(text) {
-  const rows = [];
-  let row = [];
-  let value = "";
-  let inQuotes = false;
-
-  for (let i = 0; i < text.length; i += 1) {
-    const char = text[i];
-    const next = text[i + 1];
-
-    if (char === "\"") {
-      if (inQuotes && next === "\"") {
-        value += "\"";
-        i += 1;
-      } else {
-        inQuotes = !inQuotes;
-      }
-    } else if (char === "," && !inQuotes) {
-      row.push(value);
-      value = "";
-    } else if ((char === "\n" || char === "\r") && !inQuotes) {
-      if (char === "\r" && next === "\n") {
-        i += 1;
-      }
-      row.push(value);
-      if (row.some((cell) => cell.trim() !== "")) {
-        rows.push(row);
-      }
-      row = [];
-      value = "";
-    } else {
-      value += char;
-    }
-  }
-
-  if (value || row.length) {
-    row.push(value);
-    if (row.some((cell) => cell.trim() !== "")) {
-      rows.push(row);
-    }
-  }
-
-  return rows;
-}
-
 function loadTbrBooks() {
   if (!tbrPromise) {
     tbrPromise = fetch(TBR_CSV_URL, { cache: "no-store" })
@@ -605,8 +540,6 @@ function renderReviewCards(reviews) {
     return;
   }
 
-  reviewsGrid.innerHTML = "";
-
   if (reviews.length === 0) {
     reviewsGrid.innerHTML = `
       <article class="review-card review-card--placeholder">
@@ -617,85 +550,10 @@ function renderReviewCards(reviews) {
     return;
   }
 
-  reviews.forEach((review) => {
-    const card = document.createElement("article");
-    card.className = "review-card";
-
-    const header = document.createElement("div");
-    header.className = "review-header";
-
-    const meta = document.createElement("p");
-    meta.className = "review-meta";
-    meta.textContent = review.isReadingQueue
-      ? review.queueStatus
-      : `Book #${review.episode}`;
-    header.append(meta);
-
-    const title = document.createElement("h3");
-    title.textContent = review.title;
-
-    const author = document.createElement("p");
-    author.className = "review-meta";
-    author.textContent = review.author;
-
-    const markerLabel = review.isRecommended ? "Recommended" : "";
-
-    if (markerLabel) {
-      const marker = document.createElement("div");
-      marker.className = "review-marker";
-      const tag = document.createElement("p");
-      tag.className = "review-tag";
-      tag.textContent = markerLabel;
-      marker.append(tag);
-
-      header.append(marker);
-    }
-
-    card.append(header, title, author);
-
-    if (review.note) {
-      const note = document.createElement("p");
-      note.className = "review-status-note";
-      note.textContent = review.note;
-      card.append(note);
-    }
-
-    if (review.rating) {
-      const rating = document.createElement("p");
-      rating.className = "review-rating";
-      rating.textContent = review.rating;
-      card.append(rating);
-    }
-
-    if (review.date) {
-      const date = document.createElement("p");
-      date.className = "review-date";
-      date.textContent = review.date;
-      card.append(date);
-    }
-
-    if (review.link) {
-      const link = document.createElement("a");
-      link.className = "review-link";
-      link.href = review.link;
-      link.target = "_blank";
-      link.rel = "noreferrer";
-      link.textContent = "View book";
-      card.append(link);
-    }
-
-    if (review.cover) {
-      const cover = document.createElement("img");
-      cover.className = "review-cover";
-      cover.src = review.cover;
-      cover.alt = "";
-      cover.loading = "lazy";
-      cover.decoding = "async";
-      card.append(cover);
-    }
-
-    reviewsGrid.append(card);
-  });
+  const cards = reviews.map(review => createReviewCard(document, review));
+  const existing = reviewsGrid.children;
+  if (existing.length === cards.length && cards.every((card, index) => card.isEqualNode(existing[index]))) return;
+  reviewsGrid.replaceChildren(...cards);
 }
 
 function syncReviewsToggle() {
@@ -715,6 +573,7 @@ function syncReviewsToggle() {
 }
 
 function renderVisibleReviews() {
+  if (!allReviews.length) return;
   const filteredReviews = getFilteredReviews();
   const visibleReviews = reviewsExpanded
     ? filteredReviews
@@ -790,113 +649,17 @@ async function loadReviews() {
       reviewsResponse.text(),
       recommendedResponse.text(),
     ]);
-    const rows = parseCsv(csv);
-    const recommendedRows = parseCsv(recommendedCsv);
-    const headerIndex = rows.findIndex(
-      (row) => row[0]?.trim().toLowerCase() === "ep. #"
-    );
-    const recommendedHeaderIndex = recommendedRows.findIndex(
-      (row) => row[0]?.trim().toLowerCase() === "episode"
-    );
+    allReviews = buildHomeReviews(csv, recommendedCsv, readingQueue);
 
-    if (headerIndex === -1) {
-      throw new Error("Header row not found");
-    }
-
-    if (recommendedHeaderIndex === -1) {
-      throw new Error("Recommended reviews header row not found");
-    }
-
-    recommendedReviewNotes = new Map(
-      recommendedRows
-        .slice(recommendedHeaderIndex + 1)
-        .map((row, index) => [
-          row[0]?.trim(),
-          { note: row[1]?.trim(), order: index },
-        ])
-        .filter(([episode]) => episode)
-    );
-
-    const reviews = rows
-      .slice(headerIndex + 1)
-      .map((row) => ({
-        episode: row[0]?.trim(),
-        author: row[1]?.trim(),
-        title: row[2]?.trim(),
-        rating: row[3]?.trim(),
-        ratingCount: row[4]?.trim(),
-        date: row[5]?.trim(),
-        link: row[6]?.trim(),
-        cover: `./assets/review-covers/review-${row[0]?.trim().padStart(2, "0")}.jpg`,
-        isRecommended: recommendedReviewNotes.has(row[0]?.trim()),
-        recommendationNote:
-          recommendedReviewNotes.get(row[0]?.trim())?.note || "",
-      }))
-      .filter(
-        (row) =>
-          row.episode &&
-          /^\d+$/.test(row.episode) &&
-          row.title
-      )
-      .sort((left, right) => {
-        const leftRecommended = recommendedReviewNotes.get(left.episode);
-        const rightRecommended = recommendedReviewNotes.get(right.episode);
-
-        if (leftRecommended && rightRecommended) {
-          return leftRecommended.order - rightRecommended.order;
-        }
-
-        if (leftRecommended) {
-          return -1;
-        }
-
-        if (rightRecommended) {
-          return 1;
-        }
-
-        return Number(right.episode) - Number(left.episode);
-      });
-
-    if (reviews.length === 0) {
-      throw new Error("No review rows found");
-    }
-
-    const queueCards = readingQueue
-      .map((book) => {
-        const isCurrent = book.status.toLowerCase() === "currently reading";
-        const coverFile = isCurrent ? "current.jpg" : "next.jpg";
-
-        return {
-          author: book.author,
-          title: book.title,
-          note: book.note,
-          link: book.link,
-          // The file name stays fixed as the queue changes, so key the URL to
-          // the title to keep browsers from showing the previous book's cover.
-          cover: `./assets/review-covers/${coverFile}?v=${encodeURIComponent(book.title)}`,
-          queueStatus: book.status,
-          isReadingQueue: true,
-        };
-      })
-      .sort((left, right) => {
-        const order = { "Next week": 0, "Currently reading": 1 };
-        return (order[left.queueStatus] ?? 2) - (order[right.queueStatus] ?? 2);
-      });
-
-    allReviews = [...queueCards, ...reviews];
-
-    if (reviewsSearch) {
-      reviewsSearch.value = "";
-    }
-
-    if (reviewsRatingFilter) {
-      reviewsRatingFilter.value = "all";
-    }
-
-    reviewsExpanded = false;
     renderVisibleReviews();
   } catch (error) {
-    renderReviewsError();
+    if (reviewsGrid.querySelector(".review-card:not(.review-card--placeholder)")) {
+      // The published cards can still be read if the full catalog fails to load.
+      if (reviewsSearch) reviewsSearch.disabled = true;
+      if (reviewsRatingFilter) reviewsRatingFilter.disabled = true;
+    } else {
+      renderReviewsError();
+    }
     console.error(error);
   }
 }

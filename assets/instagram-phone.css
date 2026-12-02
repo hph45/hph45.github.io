@@ -1,67 +1,335 @@
-.socials-section {
-  grid-template-columns: minmax(0, 26rem) minmax(0, 20rem);
-  justify-content: center;
-  align-items: center;
-  gap: clamp(3rem, 8vw, 7rem);
+@property --phone-lean {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: -0.35;
 }
 
+.socials-section {
+  grid-template-columns: minmax(0, 26rem) minmax(0, 23rem);
+  justify-content: center;
+  align-items: center;
+  gap: clamp(3rem, 7vw, 6.25rem);
+  padding-block: clamp(3.5rem, 8vh, 6rem);
+}
+
+.socials-section:focus { outline: none; }
+.socials-section:focus-visible .section-label { text-decoration: underline; text-underline-offset: 0.25em; }
 .socials-copy { text-align: left; }
 .socials-copy .section-copy { max-width: 30ch; }
-.instagram-preview { width: min(100%, 19.5rem); min-width: 0; margin: 0; perspective: 980px; }
+
+.instagram-preview {
+  --pose: var(--phone-lean, -0.35);
+  position: relative;
+  width: min(100%, 20.5rem);
+  min-width: 0;
+  margin: 0;
+  container-type: inline-size;
+  perspective: 1550px;
+  perspective-origin: 50% 60%;
+}
+.instagram-preview::before {
+  content: "";
+  position: absolute;
+  left: 8%;
+  top: 101%;
+  width: 84%;
+  height: 4%;
+  background: radial-gradient(ellipse at center, #2726243d 0%, #302d2919 38%, transparent 72%);
+  transform: translateX(calc(-5% * var(--pose))) rotate(calc(2deg * var(--pose)));
+  filter: blur(4px);
+  pointer-events: none;
+}
 .instagram-phone {
-  padding: 0.36rem;
-  border: 1px solid #555;
-  border-radius: 2.35rem;
-  background: #191919;
-  box-shadow: 0 0.8rem 2.6rem -1.1rem #0004;
+  /* Case measurements are relative to the width of this phone, including the thickness of its rails. */
+  --case-height: 207.65cqi;
+  --case-radius: 15cqi;
+  --case-depth: 11.4cqi;
+  --pitch: 27deg;
+  --swivel: 32deg;
+  --yaw: calc(-5deg + var(--swivel) * var(--pose));
+  --roll: calc(-2deg + 5deg * var(--pose));
+  position: relative;
+  width: 100%;
+  height: var(--case-height);
+  transform-style: preserve-3d;
+  transform-origin: 50% 50% calc(-0.5 * var(--case-depth));
+  transform: rotateZ(var(--roll)) rotateX(var(--pitch)) rotateY(var(--yaw));
+  color: #111;
   text-align: left;
-  font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
-  color: #161616;
-  transform: rotateX(9deg) rotateY(calc(7deg * var(--phone-lean, 0))) rotateZ(calc(3deg * var(--phone-lean, 0)));
+  font: 400 3.95cqi/1.3 -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  -webkit-text-size-adjust: 100%;
 }
 
-.instagram-screen { overflow: hidden; border-radius: 1.96rem; background: #fff; }
-.instagram-speaker { width: 3rem; height: 0.36rem; margin: 0.65rem auto 0; border-radius: 1rem; background: #222; }
-.instagram-profile { padding: 0.9rem 0.9rem 0.75rem; }
-.instagram-handle { font-size: 0.98rem; font-weight: 700; text-decoration: none; color: inherit; }
-.instagram-summary { display: flex; align-items: center; gap: 0.65rem; margin: 1.1rem 0 0.8rem; }
-.instagram-avatar { width: 3.7rem; height: 3.7rem; flex: none; border: 1px solid #ddd; border-radius: 50%; object-fit: cover; }
-.instagram-counts { display: flex; justify-content: space-around; flex: 1; gap: 0.25rem; min-width: 0; margin: 0; }
-.instagram-counts > div { display: flex; flex-direction: column; align-items: center; gap: 0.12rem; }
-.instagram-counts dt { font-size: 0.67rem; }
-.instagram-counts dd { order: -1; margin: 0; font-size: 0.92rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.instagram-name, .instagram-biography { margin: 0; font-size: 0.78rem; line-height: 1.38; overflow-wrap: anywhere; }
-.instagram-name { font-weight: 700; }
-.instagram-bio { white-space: pre-line; }
-.instagram-website { display: block; width: fit-content; color: #164573; font-weight: 600; text-underline-offset: 0.15em; }
-.instagram-open {
+.iphone-band, .iphone-glass { position: absolute; inset: 0; border-radius: var(--case-radius); }
+.iphone-band, .iphone-corner { transform-style: preserve-3d; pointer-events: none; }
+.iphone-band::before, .iphone-band::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #777770;
+  transform: translateZ(calc(-1 * var(--case-depth)));
+}
+.iphone-band::after { transform: translateZ(calc(-0.5 * var(--case-depth))); }
+.iphone-corner { position: absolute; width: calc(2 * var(--case-radius)); height: calc(2 * var(--case-radius)); }
+.iphone-edge {
+  --light-angle: calc(var(--edge-angle) + 38deg + var(--yaw));
+  --metal-start: hsl(37 6% calc(56% + 19% * cos(calc(var(--light-angle) - var(--half-arc, 0deg)))));
+  --metal-end: hsl(37 6% calc(56% + 19% * cos(calc(var(--light-angle) + var(--half-arc, 0deg)))));
+  position: absolute;
+  height: var(--case-depth);
+  transform: translate(-50%, -50%) translateZ(calc(-0.5 * var(--case-depth))) rotateZ(var(--edge-angle)) rotateX(90deg);
+  backface-visibility: hidden;
+  background-color: #a39e96;
+  background-image:
+    linear-gradient(0deg, #333432 0%, #efede6de 3%, #fff3 9%, transparent 20%, #ffffff12 60%, #15161438 84%, #dad9d2b3 95%, #484947 100%),
+    repeating-linear-gradient(0deg, #ffffff08 0 0.6px, transparent 0.7px 2.4px),
+    linear-gradient(90deg, var(--metal-start), var(--metal-end));
+}
+.iphone-top-edge, .iphone-bottom-edge { left: 50%; width: calc(100% - 2 * var(--case-radius) + 0.6px); }
+.iphone-left-edge, .iphone-right-edge {
+  top: 50%; width: calc(var(--case-height) - 2 * var(--case-radius) + 0.6px);
+  transform-style: preserve-3d;
+}
+.iphone-top-edge { top: 0; --edge-angle: 0deg; }
+.iphone-right-edge { left: 100%; --edge-angle: 90deg; }
+.iphone-bottom-edge { top: 100%; --edge-angle: 180deg; }
+.iphone-left-edge { left: 0; --edge-angle: 270deg; }
+.iphone-left-edge::before, .iphone-right-edge::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 4%, #393a36b3 4% 4.8%, transparent 4.8% 94.1%, #393a36b3 94.1% 94.9%, transparent 94.9%);
+}
+.iphone-left-edge i, .iphone-right-edge i {
+  position: absolute;
+  top: 27%;
+  height: 43%;
+  border-radius: 1.5cqi;
+  transform: translateZ(0.55cqi);
+  backface-visibility: hidden;
+  background: linear-gradient(#cfcbc2, #9f9c95 25%, #b6b2a8 66%, #8b8982);
+  box-shadow: 0 0 0 0.34cqi #53544f, inset 0 0.27cqi 0.23cqi #eceae1, 0 0.47cqi 0.45cqi #3337;
+}
+.iphone-action-button { right: 12%; width: 5.4%; }
+.iphone-volume-up { right: 22%; width: 10.5%; }
+.iphone-volume-down { right: 35%; width: 10.5%; }
+.iphone-side-button { left: 27%; width: 16%; }
+
+.iphone-port {
+  position: absolute;
+  top: 50%; left: 50%;
+  width: 13.4cqi; height: 3.5cqi;
+  transform: translate(-50%, -50%);
+  border-radius: 1.8cqi;
+  background: #222321;
+  box-shadow: inset 0 0.6cqi 0.5cqi #050605, 0 0 0 0.28cqi #666760, 0 0.3cqi 0.24cqi #eeeae0;
+}
+.iphone-port::after {
+  content: "";
+  position: absolute;
+  inset: 48% 18% 33%;
+  border-radius: 100px;
+  background: #797870;
+}
+.iphone-bottom-edge::before, .iphone-bottom-edge::after {
+  content: "";
+  position: absolute;
+  top: 37%;
+  height: 26%;
+  background: radial-gradient(ellipse at center, #171816 0 41%, #50514c 49%, #d2cfc3 59%, transparent 66%) left center / 3.5cqi 100% repeat-x;
+}
+.iphone-bottom-edge::before { right: 69%; width: 17.5cqi; }
+.iphone-bottom-edge::after { left: 69%; width: 14cqi; }
+
+.iphone-glass {
+  background: conic-gradient(from calc(-25deg + 20deg * var(--pose)), #d9d7cf, #73736e 13%, #f0ede7 22%, #8e8e88 38%, #edeae3 47%, #64645f 60%, #b7b5ac 74%, #f4f2eb 85%, #888782 93%, #d9d7cf);
+  box-shadow: inset 0 0 0 0.24cqi #696964;
+  transform: translateZ(0.1cqi);
+}
+.iphone-glass::before, .iphone-glass::after {
+  content: "";
+  position: absolute;
+  inset: 0.85cqi;
+  border-radius: calc(var(--case-radius) - 0.85cqi);
+}
+.iphone-glass::before { background: #0a0b0b; box-shadow: 0 0 0 0.18cqi #242524, inset 0 0 0 0.22cqi #494a48; }
+.iphone-glass::after {
+  pointer-events: none;
+  background: linear-gradient(118deg, transparent 25%, #ffffff03 38%, #ffffff17 46%, #ffffff07 53%, transparent 65%);
+  background-size: 185% 100%;
+  background-position: calc(50% + 39% * var(--pose)) 0;
+}
+.iphone-earpiece {
+  position: absolute;
+  top: 1.22cqi; left: 43%;
+  width: 14%; height: 0.43cqi;
+  border-radius: 1cqi;
+  background: repeating-linear-gradient(90deg, #25272a 0 1px, #080909 1px 2px);
+}
+.instagram-screen {
+  position: absolute;
+  inset: 2.55cqi;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: calc(var(--case-radius) - 2.55cqi);
+  background: #fff;
+}
+.instagram-screen svg {
+  display: block;
+  flex: none;
+  width: 1.58em; height: 1.58em;
+  fill: none; stroke: currentColor; stroke-width: 1.9;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.instagram-screen a:focus-visible, .instagram-screen summary:focus-visible { outline: 2px solid #174e94; outline-offset: -2px; }
+
+.iphone-status {
+  position: relative;
+  flex: 0 0 12.5cqi;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.24rem;
-  margin-top: 0.77rem;
-  padding: 0.48rem;
-  border-radius: 0.42rem;
+  justify-content: space-between;
+  padding: 0 5.7cqi 0 8.1cqi;
+  color: #08090b;
+  font-size: 1.02em;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.iphone-status svg { width: 16.4cqi; height: auto; aspect-ratio: 65 / 14; }
+.iphone-island {
+  position: absolute;
+  top: 2.15cqi; left: 50%;
+  width: 25.4cqi; height: 7.3cqi;
+  transform: translateX(-50%);
+  border-radius: 5cqi;
+  background: #070708;
+  box-shadow: inset 0 0 0 0.2cqi #171719;
+}
+.iphone-island::after {
+  content: "";
+  position: absolute;
+  top: 50%; right: 2.05cqi;
+  width: 2.85cqi; height: 2.85cqi;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: radial-gradient(circle at 61% 36%, #41485c 0 8%, #172239 16% 30%, #0b0f17 47% 65%, #131418 71%, #080809 85%);
+}
+
+.instagram-toolbar {
+  position: relative;
+  display: flex;
+  flex: 0 0 10.3cqi;
+  align-items: center;
+  gap: 1.4cqi;
+  padding: 0 3.2cqi;
+}
+.instagram-back, .instagram-menu summary { display: grid; place-items: center; width: 6.8cqi; height: 100%; color: inherit; }
+.instagram-handle { color: inherit; font-size: 1.22em; font-weight: 700; letter-spacing: -0.035em; text-decoration: none; }
+.instagram-menu { margin-left: auto; }
+.instagram-menu summary { height: 8cqi; cursor: pointer; list-style: none; }
+.instagram-menu summary::-webkit-details-marker { display: none; }
+.instagram-menu > a {
+  position: absolute;
+  right: 3cqi; top: 90%; z-index: 1;
+  padding: 0.7em 1em;
+  border: 1px solid #ddd; border-radius: 0.6em;
+  box-shadow: 0 2px 10px #0002; background: white;
+  color: inherit; font-weight: 600; text-decoration: none;
+}
+.instagram-profile { flex: none; padding: 2.7cqi 3.8cqi 0; }
+.instagram-summary { display: flex; align-items: center; gap: 4.1cqi; margin-bottom: 2.2cqi; }
+.instagram-avatar { width: 21cqi; height: 21cqi; flex: none; border: 1px solid #ddd; border-radius: 50%; object-fit: cover; }
+.instagram-counts { display: flex; justify-content: space-around; flex: 1; min-width: 0; margin: 0; }
+.instagram-counts > div { display: flex; flex-direction: column; align-items: center; }
+.instagram-counts dt { font-size: 0.83em; }
+.instagram-counts dd { order: -1; margin: 0; font-size: 1.2em; font-weight: 700; letter-spacing: -0.025em; font-variant-numeric: tabular-nums; }
+.instagram-name, .instagram-biography { margin: 0; font-size: 0.96em; line-height: 1.3; overflow-wrap: anywhere; }
+.instagram-name { font-weight: 650; }
+.instagram-bio { white-space: pre-line; }
+.instagram-website { display: flex; width: fit-content; align-items: center; gap: 0.24em; color: #174975; font-weight: 600; text-decoration: none; }
+.instagram-website:hover { text-decoration: underline; }
+.instagram-website svg { width: 1.12em; height: 1.12em; stroke-width: 2; }
+.instagram-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5cqi; margin-block: 3.2cqi 0.8cqi; }
+.instagram-actions a {
+  display: grid; height: 8.55cqi; place-items: center;
+  border-radius: 2cqi;
   background: #efefef;
   color: inherit;
-  font-size: 0.74rem;
-  font-weight: 600;
-  text-decoration: none;
+  font-size: 0.95em; font-weight: 650; text-decoration: none;
 }
-.instagram-open:hover, .instagram-open:focus-visible { background: #e1e1e1; }
-.instagram-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; }
-.instagram-grid a { display: block; aspect-ratio: 3 / 4; overflow: hidden; background: #eee; }
+.instagram-actions .instagram-open { background: #4654ed; color: #fff; }
+.instagram-actions a:hover { filter: brightness(0.94); }
+.instagram-tabs, .instagram-dock { display: flex; flex: none; align-items: stretch; background: #fff; }
+.instagram-tabs { height: 11.7cqi; border-bottom: 1px solid #e9e9e9; }
+.instagram-tabs a, .instagram-dock a { display: grid; flex: 1; place-items: center; color: inherit; text-decoration: none; }
+.instagram-tabs a { color: #777; }
+.instagram-tabs .instagram-current { color: #111; box-shadow: inset 0 -1.6px currentColor; }
+.instagram-tabs svg { width: 5.4cqi; height: 5.4cqi; }
+
+.instagram-grid {
+  display: grid;
+  flex: 1 1 0;
+  min-height: 0;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+}
+.instagram-grid a { position: relative; display: block; min-height: 0; overflow: hidden; background: #eee; }
 .instagram-grid img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.instagram-grid .instagram-video-mark {
+  position: absolute;
+  top: 1.6cqi; right: 1.6cqi;
+  width: 4.2cqi; height: 4.2cqi;
+  color: #fff; filter: drop-shadow(0 1px 2px #0005);
+  pointer-events: none;
+}
 .instagram-grid a:focus-visible { outline: 3px solid #fff; outline-offset: -4px; }
-.instagram-home-bar { width: 4rem; height: 0.24rem; margin: 0.72rem auto 0.52rem; border-radius: 1rem; background: #222; }
+.instagram-dock { height: 11.5cqi; padding-inline: 1.4cqi; border-top: 1px solid #e5e5e5; }
+.instagram-dock svg { width: 6.1cqi; height: 6.1cqi; stroke-width: 1.95; }
+.instagram-home-bar { flex: none; width: 33cqi; height: 1.15cqi; margin: 1.8cqi auto 1.9cqi; border-radius: 1em; background: #141416; }
 
 @media (max-width: 700px) {
-  .socials-section { grid-template-columns: minmax(0, 1fr); gap: 2.25rem; }
+  .socials-section { grid-template-columns: minmax(0, 1fr); gap: 2.75rem; padding-block: 4.5rem; }
   .socials-copy { text-align: center; }
   .socials-copy h2, .socials-copy .section-copy { margin-inline: auto; }
-  .instagram-preview { max-width: calc(100% - 1.25rem); }
+  .instagram-preview { max-width: calc(100% - 2.5rem); }
+  .instagram-phone { --pitch: 24deg; --swivel: 29deg; }
 }
 
+@media (min-width: 701px) {
+  .socials-section { scroll-margin-top: 4.25rem; }
+  .instagram-preview { width: min(100%, 20.5rem, max(16rem, 39vh)); }
+}
+
+.instagram-phone:not(:has(.iphone-corner)) { --pitch: 6deg; --yaw: 0deg; --roll: -1deg; }
+
 @media (prefers-reduced-motion: reduce) {
-  .instagram-phone { transform: rotateX(9deg); }
+  .instagram-preview { --pose: -0.2; }
+  .instagram-phone { --pitch: 17deg; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .instagram-preview { transition: --phone-lean 140ms ease-out; }
+}
+
+@media (scripting: none) {
+  .socials-section.reveal { opacity: 1; transform: none; }
+}
+
+/* Keep the profile readable on browsers without container-relative sizing. */
+@supports not (width: 1cqi) {
+  .instagram-phone { height: auto; min-height: 34rem; aspect-ratio: 70.6 / 146.6; transform: none; font-size: 0.8rem; }
+  .iphone-band, .iphone-earpiece, .iphone-status, .iphone-glass::before, .iphone-glass::after { display: none; }
+  .iphone-glass { border: 0.45rem solid #202020; border-radius: 2.3rem; background: #fff; transform: none; }
+  .instagram-screen { inset: 0; border-radius: 1.85rem; }
+  .instagram-toolbar, .instagram-tabs, .instagram-dock { height: 2.25rem; flex: none; }
+  .instagram-toolbar, .instagram-profile { padding: 0.4rem 0.8rem; }
+  .instagram-back, .instagram-menu summary { width: 1.8rem; height: 1.8rem; }
+  .instagram-summary { gap: 0.6rem; margin-bottom: 0.3rem; }
+  .instagram-actions { gap: 0.4rem; margin-top: 0.5rem; }
+  .instagram-actions a { height: 1.8rem; border-radius: 0.4rem; }
+  .instagram-grid .instagram-video-mark { width: 0.85rem; height: 0.85rem; top: 0.3rem; right: 0.3rem; }
+  .instagram-home-bar { width: 30%; height: 0.2rem; margin: 0.25rem auto; }
 }

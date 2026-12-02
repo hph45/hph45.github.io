@@ -139,6 +139,11 @@ for (const reduced of [false, true]) {
       return Response.json({ ...profile, followers: 8900, posts: 41, checkedAt: iso(start + WEEK), nextCheckAt: iso(Date.now() + WEEK) });
     };
     startInstagramPhone(phone, w); assert.equal(reads, 0);
+    const corners = [...phone.querySelectorAll('.iphone-band[aria-hidden="true"] .iphone-corner')];
+    assert.equal(corners.length, 4);
+    assert.ok(corners.every(corner => corner.querySelectorAll(".iphone-edge").length > 1));
+    assert.equal(phone.querySelector(".instagram-actions a").href, "https://www.instagram.com/zebrabookclub/");
+    assert.equal(phone.querySelector(".instagram-actions a:last-child").href, "https://ig.me/m/zebrabookclub");
     assert.deepEqual(observed, new Set([phone, counters]));
     intersect(true, 0.1);
     await new Promise(resolve => setImmediate(resolve));
