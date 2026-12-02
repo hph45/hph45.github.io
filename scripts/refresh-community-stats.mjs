@@ -8,6 +8,7 @@ import { worldProjection } from "../matchmaking/src/map.js";
 export const STATS_PAGES = ["community-stats/index.html", "press/index.html"];
 const snapshotFile = "assets/community-stats.json";
 const mapFile = "assets/community-readers-map.svg";
+const communityPage = "https://zebrabookclub.com/community-stats/";
 const dateFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Los_Angeles", month: "long", day: "numeric", year: "numeric",
 });
@@ -21,10 +22,17 @@ function validTimestamp(value) {
 // Copy only the public aggregates and the catalog points needed to draw small regions.
 export function parseCommunityStats(input) {
   const row = Array.isArray(input?.rows) && input.rows.length === 1 ? input.rows[0] : input;
+  // Published totals can be newer than the list of countries used to draw the map.
+  const countrySnapshot = row?.reader_countries_snapshot;
+  const listedCount = countrySnapshot === undefined ? row?.reader_country_count : countrySnapshot?.count;
   if (row?.methodology_version !== 2 || !validTimestamp(row.measured_at) || !validCount(row.active_accounts)
       || !validCount(row.matches_made) || !validCount(row.reader_country_count)
-      || !Array.isArray(row.reader_countries) || row.reader_countries.length !== row.reader_country_count) {
+      || !Array.isArray(row.reader_countries) || row.reader_countries.length !== listedCount) {
     throw new Error("Invalid community statistics snapshot.");
+  }
+  if (countrySnapshot !== undefined && (row.totals_source !== communityPage
+      || !validTimestamp(countrySnapshot.measured_at) || countrySnapshot.measured_at >= row.measured_at)) {
+    throw new Error("An earlier country list requires its own date and a source for the published totals.");
   }
   const names = new Set();
   const countries = row.reader_countries.map(({ country, latitude, longitude }) => {
@@ -35,10 +43,15 @@ export function parseCommunityStats(input) {
     names.add(country);
     return { country, latitude, longitude };
   });
-  return {
+  const stats = {
     methodology_version: 2, measured_at: row.measured_at, active_accounts: row.active_accounts,
     reader_country_count: row.reader_country_count, reader_countries: countries, matches_made: row.matches_made,
   };
+  if (countrySnapshot) {
+    stats.totals_source = communityPage;
+    stats.reader_countries_snapshot = { measured_at: countrySnapshot.measured_at, count: listedCount };
+  }
+  return stats;
 }
 
 export function renderStatsHtml(html, input) {
@@ -88,6 +101,7 @@ export function renderReaderMap(countries) {
 
 export async function refreshCommunityStats(root, input, { now = Date.now() } = {}) {
   const stats = parseCommunityStats(input);
+  if (stats.reader_countries_snapshot) throw new Error("A refresh requires totals and a country list from the same database snapshot.");
   const measured = Date.parse(stats.measured_at);
   if (measured > now + 5 * 60_000 || measured < now - 24 * 60 * 60_000) throw new Error("Use a database snapshot from the last 24 hours; future snapshots are invalid.");
   // Version 1 only contained an account count. Its timestamp still guards against a stale update.

@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { Window } from "happy-dom";
 import { fetchPublicSnapshot, writePublicSnapshot } from "../../scripts/refresh-public-map.mjs";
+import { parseCommunityStats, refreshCommunityStats, renderReaderMap } from "../../scripts/refresh-community-stats.mjs";
 import { buildPages, PUBLIC_FILES } from "../../scripts/build-pages.mjs";
 
 const now = Date.parse("2026-11-02T12:00:00Z");
@@ -33,6 +34,34 @@ test("failed, stale, and malformed snapshots never replace a known-good publicat
     await assert.rejects(writePublicSnapshot(file, { now: () => now, fetch: async () => response }));
     assert.deepEqual(JSON.parse(await readFile(file, "utf8")), sample());
   }
+});
+
+test("published community totals match the pages and the named countries match the map", async () => {
+  const read = path => readFile(new URL(`../../${path}`, import.meta.url), "utf8");
+  const stats = parseCommunityStats(JSON.parse(await read("assets/community-stats.json")));
+  const community = await read("community-stats/index.html");
+  const press = await read("press/index.html");
+  for (const field of ["active_accounts", "reader_country_count", "matches_made"]) {
+    const marker = `<!-- stats:${field} -->${stats[field].toLocaleString("en-US")}<!-- /stats:${field} -->`;
+    assert.ok(community.includes(marker), field);
+    if (field === "active_accounts") assert.ok(press.includes(marker), field);
+  }
+  for (const page of [community, press]) assert.ok(page.includes(`<time datetime="${stats.measured_at}">`));
+  assert.equal(await read("assets/community-readers-map.svg"), renderReaderMap(stats.reader_countries));
+});
+
+test("separately dated country details can accompany published totals but cannot be used for a database refresh", async t => {
+  const current = { methodology_version: 2, measured_at: "2026-11-30T12:00:00Z", active_accounts: 3,
+    matches_made: 1, reader_country_count: 2, reader_countries: [{ country: "Canada", latitude: 43.65, longitude: -79.38 }] };
+  assert.throws(() => parseCommunityStats(current));
+  const published = { ...current, totals_source: "https://zebrabookclub.com/community-stats/",
+    reader_countries_snapshot: { measured_at: "2026-11-24T12:00:00Z", count: 1 } };
+  assert.deepEqual(parseCommunityStats(published), published);
+  assert.throws(() => parseCommunityStats({ ...published, reader_countries_snapshot: { measured_at: published.measured_at, count: 1 } }));
+  assert.throws(() => parseCommunityStats({ ...published, reader_countries_snapshot: { ...published.reader_countries_snapshot, count: 2 } }));
+  await assert.rejects(refreshCommunityStats(await temporary(t), published), /same database snapshot/);
+  const complete = { ...current, reader_country_count: 1 };
+  assert.deepEqual(parseCommunityStats({ rows: [complete] }), complete);
 });
 
 test("the Pages artifact contains public assets and excludes private snapshots and database tooling", async t => {
