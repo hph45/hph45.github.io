@@ -1551,7 +1551,7 @@ h2 {
   }
 
   .reviews-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 14px;
   }
 
@@ -1560,28 +1560,9 @@ h2 {
     gap: 14px;
   }
 
-  .review-card {
-    min-height: 0;
-    padding: 12px 18px 18px;
-  }
-
-  .review-card > .review-header,
-  .review-card > h3,
-  .review-card > .review-meta,
-  .review-card > .review-status-note,
-  .review-card > .review-rating,
-  .review-card > .review-date,
-  .review-card > .review-link {
-    max-width: calc(100% - 140px);
-  }
-
   .podcast-card {
     min-height: 0;
     padding: 18px;
-  }
-
-  .review-card h3 {
-    font-size: 1.4rem;
   }
 
   .podcast-card h3 {
@@ -1599,6 +1580,49 @@ h2 {
 
   .site-footer p {
     font-size: 0.88rem;
+  }
+}
+
+@media (max-width: 960px) {
+  .reviews-grid {
+    grid-auto-rows: 1fr;
+  }
+
+  .review-card:not(.review-card--placeholder) {
+    --cover-width: min(33.333%, 8.5rem);
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    gap: 0.375rem;
+    min-height: 13.5rem;
+    padding: 0.875rem calc(var(--cover-width) + 0.875rem) 0.875rem 0.875rem;
+  }
+
+  .review-card > :not(.review-cover) {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .review-header {
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+  }
+
+  .review-tag {
+    margin: 0;
+    padding: 3px 6px;
+    font-size: 0.68rem;
+  }
+
+  .review-card h3 {
+    font-size: 1.25rem;
+    font-size: clamp(1.2rem, 11cqi, 1.4rem);
+  }
+
+  .review-cover {
+    width: var(--cover-width);
+    object-position: center;
+    background: #f6f6f5;
   }
 }
 
