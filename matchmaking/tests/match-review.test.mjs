@@ -62,7 +62,9 @@ test('the first review question keeps the full wording and saves each response s
   assert.equal(selected(), undefined);
   rate('compatibility_rating', 4); rate('book_rating', 5);
   for (const answer of ['not_contacted', 'no', 'yes']) {
-    rate('response_status', answer); await save();
+    rate('response_status', answer);
+    if (answer === 'yes') rate('compatibility_rating', 4);
+    await save();
     assert.equal(state.calls.at(-1).args.p_changes.response_status, answer);
     review.reset(); await open();
     assert.equal(selected(), answer, 'reopening reads the saved answer from the server');
@@ -73,6 +75,45 @@ test('the first review question keeps the full wording and saves each response s
   assert.equal(state.saved.response_status, 'no');
   review.reset(); state.saved = null; await open();
   assert.equal(selected(), undefined, 'an account switch clears the previous answer');
+});
+
+for (const answer of ['no', 'not_contacted']) {
+  test(`a reviewer can save just ${answer} and add a rating if their match replies later`, async t => {
+    const { $, state, review, open, rate, save } = setup(t);
+    await open();
+    rate('response_status', answer);
+    assert.equal($('[data-rating="compatibility_rating"]').hidden, true);
+    assert.equal($('[data-rating="compatibility_rating"]').disabled, true);
+    assert.equal($('[name="compatibility_rating"]').required, false);
+    assert.equal($('[data-rating="book_rating"]').hidden, false);
+    assert.equal($('#match-review-book-optional').hidden, false);
+    assert.equal($('[name="book_rating"]').required, false);
+    assert.equal($('#match-review-save').disabled, false);
+    await save();
+    assert.deepEqual(state.calls.at(-1).args, { p_match_id: match.id, p_compatibility_rating: null,
+      p_book_rating: null, p_recommended_book_id: null, p_changes: { response_status: answer } });
+    review.reset(); await open();
+    assert.equal($('[data-rating="compatibility_rating"]').hidden, true);
+    rate('response_status', 'yes');
+    assert.equal($('[data-rating="compatibility_rating"]').hidden, false);
+    assert.equal($('[name="compatibility_rating"]').required, true);
+    assert.equal($('[name="book_rating"]').required, true);
+    assert.equal($('#match-review-save').disabled, true);
+    rate('compatibility_rating', 4); rate('book_rating', 5); await save();
+    assert.equal(state.saved.compatibility_rating, 4);
+    assert.equal(state.saved.response_status, 'yes');
+  });
+}
+
+test('switching to No omits the person score and keeps an optional book score and note', async t => {
+  const { $, state, open, rate, save } = setup(t);
+  state.saved = { compatibility_rating: 2, book_rating: 4, recommended_book_id: 'OL1W', response_status: 'yes' };
+  await open();
+  rate('response_status', 'no');
+  $('#match-review-feedback').value = 'I enjoyed the book.';
+  await save();
+  assert.deepEqual(state.calls.at(-1).args, { p_match_id: match.id, p_compatibility_rating: null,
+    p_book_rating: 4, p_recommended_book_id: 'OL1W', p_changes: { response_status: 'no', feedback: 'I enjoyed the book.' } });
 });
 
 test('optional notes can be added, edited or cleared, and count 150 Unicode code points', async t => {

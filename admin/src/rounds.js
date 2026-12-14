@@ -5,13 +5,12 @@ const weekDate = value => new Date(`${value}T00:00:00Z`).toLocaleDateString(unde
 
 function validateReviews(reviews) {
   if (!reviews || ![reviews.total_reviews, reviews.reviewers, reviews.reviewed_matches].every(nonnegative)
-    || reviews.reviewers > reviews.total_reviews || reviews.reviewed_matches > reviews.total_reviews
-    || reviews.compatibility?.total !== reviews.total_reviews || reviews.book?.total > reviews.total_reviews) {
+    || reviews.reviewers > reviews.total_reviews || reviews.reviewed_matches > reviews.total_reviews) {
     throw new Error("Invalid review totals");
   }
   for (const key of ["compatibility", "book"]) {
     const summary = reviews[key];
-    if (!summary || !nonnegative(summary.total) || !Array.isArray(summary.distribution)
+    if (!summary || !nonnegative(summary.total) || summary.total > reviews.total_reviews || !Array.isArray(summary.distribution)
       || summary.distribution.length !== 5 || summary.distribution.some((row, index) => row.rating !== index + 1 || !nonnegative(row.review_count))
       || summary.distribution.reduce((sum, row) => sum + row.review_count, 0) !== summary.total
       || (summary.total ? !Number.isFinite(summary.average) || summary.average < 1 || summary.average > 5 : summary.average !== null)) {

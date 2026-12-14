@@ -369,7 +369,7 @@ test("admin statistics enforce server-owned access and accurate, aggregate-only 
         return id;
       }
       const second = await pair("2026-11-16", "2000-01-02");
-      await pair("2026-11-16", "2000-01-03"); // A supplement is not a third round or a new cutoff.
+      const supplement = await pair("2026-11-16", "2000-01-03"); // Same round and cutoff.
       await pair("2026-11-30", "2000-01-04");
       await pair("2026-12-14", "2000-01-05");
       await pair("2026-12-21", null);
@@ -380,16 +380,19 @@ test("admin statistics enforce server-owned access and accurate, aggregate-only 
       for (const [match, user, compatibility, book] of [[second, owner, 4, 5], [second, ids[2], 2, null], [fixture, ids[10], 1, 1]]) {
         await db.query("insert into public.matchmaking_match_reviews(match_id,user_id,compatibility_rating,book_rating,recommended_book_id) values($1,$2,$3,$4,$5)", [match, user, compatibility, book, book ? "OL5W" : null]);
       }
+      await asUser(owner, () => db.query("select public.save_matchmaking_match_review($1,null,null,null,p_response_status => 'no')", [supplement]));
       const stats = await asUser(owner, rpc);
       assert.deepEqual(stats.rounds.map(row => [row.round_number, row.week_start, row.account_count]), [[1, "2026-11-02", 2], [2, "2026-11-16", 4], [3, "2026-11-30", 5], [4, "2026-12-14", 5]], "includes paused accounts and exact cutoff, excludes later signups and fixtures");
       assert.equal(Date.parse(stats.rounds[1].first_released_at), Date.parse("2000-01-02T00:00:00Z"));
       assert.deepEqual(stats.rounds[0].reviews, original, "reviews entered today still belong to their match's round");
-      assert.equal(stats.rounds[1].reviews.total_reviews, 2);
+      assert.equal(stats.rounds[1].reviews.total_reviews, 3);
+      assert.equal(stats.rounds[1].reviews.compatibility.total, 2);
       assert.equal(stats.rounds[1].reviews.compatibility.average, 3);
       assert.deepEqual(stats.rounds[1].reviews.compatibility.distribution.map(row => row.review_count), [0, 1, 0, 1, 0]);
       assert.equal(stats.rounds[1].reviews.book.total, 1);
       assert.equal(stats.rounds[1].reviews.book.average, 5);
-      assert.equal(stats.reviews.total_reviews, original.total_reviews + 2);
+      assert.equal(stats.reviews.total_reviews, original.total_reviews + 3);
+      assert.equal(stats.reviews.compatibility.total, original.compatibility.total + 2);
       assert.equal(stats.reviews.reviewers, original.reviewers, "overview distinct readers are not the sum of round readers");
       for (const round of stats.rounds.slice(2)) {
         assert.equal(round.reviews.total_reviews, 0);

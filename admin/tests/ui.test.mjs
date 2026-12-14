@@ -264,6 +264,12 @@ test("empty and unavailable review statistics are distinct, and invalid distribu
   assert.equal(empty.$("#compatibility-count").textContent, "No ratings yet");
   assert.equal(empty.$("#compatibility-chart").children.length, 5);
   assert.ok([...empty.window.document.querySelectorAll("#review-charts .bar-fill")].every(node => node.style.width === "0%"));
+  const responseOnly = structuredClone(data);
+  Object.assign(responseOnly.reviews, { total_reviews: 1, reviewers: 1, reviewed_matches: 1 });
+  const unanswered = await setup(t, { response: { data: responseOnly, error: null } });
+  assert.equal(unanswered.$("#review-summary").textContent, "1 review · 1 reader · 1 match");
+  assert.equal(unanswered.$("#compatibility-count").textContent, "No ratings yet");
+  assert.equal(unanswered.$("#book-rating-count").textContent, "No ratings yet");
   const legacy = structuredClone(sample); delete legacy.reviews;
   const unavailable = await setup(t, { response: { data: legacy, error: null } });
   assert.equal(unavailable.$("#reviews-unavailable").hidden, false);

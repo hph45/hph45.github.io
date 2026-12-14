@@ -8,12 +8,13 @@ from prepare import write
 def evaluate(directory):
     directory=Path(directory);m=Matcher(directory);snap=m.snapshot;plan=json.loads((directory/'plan.json').read_text())
     test={r['user_id'] for r in snap['review_accounts']};history={r['id']:r for r in snap['matches']};records=[]
+    rated_reviews=[r for r in snap['reviews'] if r['compatibility_rating'] is not None]
     raw_feedback={}
     for kind in ('romance','friends','business_partners'):
-        rs=[r for r in snap['reviews'] if r['user_id'] not in test and history.get(r['match_id'],{}).get('intent')==kind]
+        rs=[r for r in rated_reviews if r['user_id'] not in test and history.get(r['match_id'],{}).get('intent')==kind]
         if rs:raw_feedback[kind]={'n':len(rs),'rating_distribution':dict(sorted(collections.Counter(r['compatibility_rating'] for r in rs).items())),
                                   'compatibility_average':round(statistics.mean(r['compatibility_rating'] for r in rs),3)}
-    for review in snap['reviews']:
+    for review in rated_reviews:
         h=history.get(review['match_id']);ids=[r['user_id'] for r in h.get('members') or []] if h else []
         if review['user_id'] in test or len(ids)!=2 or not all(u in m.shelves for u in ids):continue
         fit,evidence=m.book_fit(*ids)

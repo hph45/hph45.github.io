@@ -26,7 +26,7 @@ test('private match reviews require membership and release, validate ratings, an
   const get=(u,id)=>asUser(u,async()=> (await db.query('select public.get_my_matchmaking_match_review($1) data',[id])).rows[0].data);
   const save=(u,id,a=4,b=5,book='OL4202W')=>asUser(u,async()=> (await db.query('select public.save_matchmaking_match_review($1,$2,$3,$4) data',[id,a,b,book])).rows[0].data);
   const answer=(u,id,status,stars=4)=>asUser(u,async()=> (await db.query('select public.save_matchmaking_match_review($1,$2,$3,$4,$5) data',[id,stars,5,'OL4202W',status])).rows[0].data);
-  const edit=(u,id,changes,stars=4)=>asUser(u,async()=> (await db.query('select public.save_matchmaking_match_review($1,$2,$3,$4,p_changes => $5::jsonb) data',[id,stars,5,'OL4202W',JSON.stringify(changes)])).rows[0].data);
+  const edit=(u,id,changes,stars=4,bookStars=5,book='OL4202W')=>asUser(u,async()=> (await db.query('select public.save_matchmaking_match_review($1,$2,$3,$4,p_changes => $5::jsonb) data',[id,stars,bookStars,book,JSON.stringify(changes)])).rows[0].data);
   async function pair(at) {
     const id=(await db.query("insert into public.matchmaking_matches(week_start,intent,reason,recommended_book_id,recommendation_reason) values('2026-11-02','friends','Shared shelves','OL4202W','A new shared read') returning id")).rows[0].id;
     for(const u of [A,B])await db.query("insert into public.matchmaking_match_members(match_id,week_start,user_id) values($1,'2026-11-02',$2)",[id,u]);
@@ -38,6 +38,7 @@ test('private match reviews require membership and release, validate ratings, an
       await assert.rejects(get(u,id),e=>e.code==='42501');await assert.rejects(save(u,id),e=>e.code==='42501');
       await assert.rejects(answer(u,id,'yes'),e=>e.code==='42501');
       await assert.rejects(edit(u,id,{feedback:'private note'}),e=>e.code==='42501');
+      await assert.rejects(edit(u,id,{response_status:'no'},null,null,null),e=>e.code==='42501');
     }
     await db.exec('set role anon');try{await assert.rejects(db.query('select public.get_my_matchmaking_match_review($1)',[released]),e=>e.code==='42501')}finally{await db.exec('reset role')}
     const invalid=await pair('2000-01-01');await db.query('delete from public.matchmaking_match_members where match_id=$1 and user_id=$2',[invalid,B]);
@@ -73,6 +74,7 @@ test('private match reviews require membership and release, validate ratings, an
     await assert.rejects(get(A,released),/MATCH_REVIEW_NOT_AVAILABLE/);
     await assert.rejects(answer(A,released,'no'),/MATCH_REVIEW_NOT_AVAILABLE/);
     await assert.rejects(edit(A,released,{feedback:'blocked'}),/MATCH_REVIEW_NOT_AVAILABLE/);
+    await assert.rejects(edit(A,released,{response_status:'no'},null,null,null),/MATCH_REVIEW_NOT_AVAILABLE/);
     await asUser(B,()=>db.query('select public.unblock_matchmaking_member($1)',[released]));
   });
   await t.test('notes are optional, private, editable and limited to 150 Unicode code points', async () => {
@@ -96,7 +98,39 @@ test('private match reviews require membership and release, validate ratings, an
     assert.equal((await edit(A,released,{feedback:null})).feedback, null);
     assert.equal((await edit(A,released,{feedback:' \n '})).feedback, null);
   });
+  await t.test('unanswered introductions accept a response alone and count only explicitly supplied stars', async t => {
+    const match = await pair('2000-01-01');
+    t.after(() => db.query('delete from public.matchmaking_matches where id=$1',[match]));
+    for (const response of ['no', 'not_contacted']) {
+      const result = await edit(A,match,{response_status:response},null,null,null);
+      assert.equal(result.response_status,response);
+      assert.equal(result.compatibility_rating,null);
+      assert.equal(result.book_rating,null);
+      assert.equal(result.recommended_book_id,null);
+      assert.deepEqual(await save(A,match,null,null,null),result,'retry keeps the stored response and timestamp');
+      assert.equal(await get(B,match),null);
+    }
+    const withBook = await edit(A,match,{feedback:'I liked the book.'},null,4);
+    assert.equal(withBook.response_status,'not_contacted');
+    assert.equal(withBook.book_rating,4);
+    assert.equal(withBook.recommended_book_id,'OL4202W');
+    for (const args of [[{},null,0,'OL4202W'],[{},null,6,'OL4202W'],[{response_status:'yes'},null,4,'OL4202W'],[{response_status:null},null,null,null]]) {
+      await assert.rejects(edit(A,match,...args),/INVALID_MATCH_REVIEW_RATING/);
+    }
+    await assert.rejects(edit(A,match,{},null,4,'OL4203W'),/MATCH_RECOMMENDATION_CHANGED/);
+    assert.deepEqual(await get(A,match),withBook);
+    const replied = await edit(A,match,{response_status:'yes'},3,4);
+    assert.equal(replied.compatibility_rating,3);
+    assert.equal(replied.feedback,'I liked the book.');
+    await assert.rejects(edit(A,match,{feedback:'stale unanswered form'},null,null,null),/INVALID_MATCH_REVIEW_RATING/);
+    assert.deepEqual(await get(A,match),replied);
+    const unanswered = await edit(A,match,{response_status:'no'},null,null,null);
+    assert.equal(unanswered.compatibility_rating,null);
+    assert.equal(unanswered.feedback,replied.feedback);
+    await assert.rejects(db.query('update public.matchmaking_match_reviews set response_status=null where match_id=$1',[match]),e=>e.code==='23514');
+  });
   await t.test('ratings reject invalid values and a stale or fabricated recommendation',async()=>{
+    await answer(A,released,'yes');
     for(const [a,b]of [[0,3],[6,3],[null,3],[4,0],[4,6],[4,null]])await assert.rejects(save(A,released,a,b),/INVALID_MATCH_REVIEW_RATING/);
     await assert.rejects(save(A,released,3,3,'OL4203W'),/MATCH_RECOMMENDATION_CHANGED/);
     await db.query("update public.matchmaking_matches set recommended_book_id='OL4203W' where id=$1",[released]);
