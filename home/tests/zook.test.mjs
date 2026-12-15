@@ -1,0 +1,167 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { Window } from "happy-dom";
+import { books } from "../../zook/books.js";
+import { byId, compare, nextReset, normalize, outcome, practiceBook, puzzle, remaining,
+  resume, search, shareText, stats } from "../../zook/game.js";
+import { start } from "../../zook/app.js";
+import { PUBLIC_FILES } from "../../scripts/build-pages.mjs";
+
+const read = file => readFile(new URL("../../" + file, import.meta.url), "utf8");
+const html = await read("zook/index.html");
+
+test("Zook is reachable through both homepage menus and included in the public build", async () => {
+  assert.equal((await read("index.html")).match(/href="\/zook\/"/g).length, 2);
+  for (const file of ["index.html", "game.js", "app.js", "books.js", "styles.css"]) {
+    assert.ok(PUBLIC_FILES.includes("zook/" + file));
+  }
+  assert.doesNotMatch(html, /zook-reader|href="\?practice"|title or author|Later or longer/i);
+});
+
+test("all books have unique titles, a quote, five clues and a print edition", () => {
+  assert.equal(new Set(books.map(b => normalize(b.title))).size, books.length);
+  assert.equal(byId.size, books.length);
+  for (const book of books) {
+    assert.ok(book.author && book.genre && book.gender && book.nationality && book.quote);
+    assert.ok(Number.isInteger(book.year) && Number.isInteger(book.pages) && book.pages > 0);
+    assert.match(book.isbn, /^97[89]\d{10}$/);
+    assert.equal([...book.isbn].reduce((sum, n, i) => sum + n * (i % 2 ? 3 : 1), 0) % 10, 0, book.title);
+    assert.ok(search(book.title).includes(book));
+    assert.deepEqual(compare(book, book).map(c => c.state), Array(5).fill("match"));
+  }
+});
+
+test("search is title-only and tolerates accents, punctuation and alternative titles", () => {
+  assert.equal(search("les miserables")[0].title, "Les Misérables");
+  assert.equal(search("pride & prejudice")[0].id, 1342);
+  assert.equal(search("alice in wonderland")[0].id, 11);
+  for (const query of ["Emily Brontë", "jane austen", "shelley", "&&&!!!???////???xxx"]) {
+    assert.deepEqual(search(query), []);
+  }
+});
+
+test("page and publication blocks show proximity without revealing direction", () => {
+  const target = { ...practiceBook, pages: 98, year: 1824 };
+  const grade = (pages, year) => compare({ ...target, pages, year }, target);
+  assert.equal(grade(98, 1824)[2].value, "80–99");
+  assert.equal(grade(98, 1824)[0].value, "1800–1824");
+  for (const [pages, year, state] of [[80, 1800, "match"], [99, 1824, "match"],
+    [79, 1799, "close"], [100, 1825, "close"], [150, 1849, "close"], [159, 1775, "close"],
+    [160, 1850, "miss"], [500, 1774, "miss"]]) {
+    const cells = grade(pages, year);
+    for (const index of [0, 2]) {
+      assert.equal(cells[index].state, state);
+      assert.ok(["correct", "close", "not close"].includes(cells[index].hint));
+      assert.ok(["✓", "≈", "×"].includes(cells[index].mark));
+    }
+  }
+  assert.deepEqual(compare(byId.get(1342), practiceBook).map(c => c.state),
+    ["close", "miss", "match", "match", "match"]);
+});
+
+test("rounds roll at midnight Pacific including both daylight saving transitions", () => {
+  for (const [start, duration] of [["2026-12-15T08:00:00Z", 24], ["2027-03-14T08:00:00Z", 23], ["2027-11-07T07:00:00Z", 25]]) {
+    const day = puzzle(new Date(start));
+    const reset = nextReset(day);
+    assert.equal(reset - Date.parse(start), duration * 3600000);
+    assert.equal(puzzle(new Date(reset - 1)).number, day.number);
+    assert.equal(puzzle(new Date(reset)).number, day.number + 1);
+  }
+  const days = Array.from({length: books.length - 1}, (_, i) => puzzle(new Date(Date.UTC(2026, 11, 15 + i, 12))).answer);
+  assert.equal(new Set(days).size, days.length);
+  assert.ok(!days.includes(practiceBook));
+  assert.equal(remaining(1), "00:00:01");
+  assert.equal(remaining(3601000), "01:00:01");
+});
+
+test("only the exact title wins, and a round ends on the first win or sixth miss", () => {
+  const ids = books.filter(b => b !== practiceBook).slice(0, 6).map(b => b.id);
+  assert.equal(outcome(ids.slice(0, 5), practiceBook), "playing");
+  assert.equal(outcome(ids, practiceBook), "lost");
+  assert.equal(outcome([...ids.slice(1), practiceBook.id], practiceBook), "won");
+  assert.deepEqual(resume([...ids, practiceBook.id], practiceBook), ids);
+  assert.deepEqual(resume([0, 1342, 1342, practiceBook.id, 84], practiceBook), [1342, practiceBook.id]);
+  const won = { answer: practiceBook.id, guesses: [1342, practiceBook.id] };
+  const history = { 1: won, 2: won, 3: { answer: practiceBook.id, guesses: ids } };
+  assert.deepEqual(stats(history, 3), { played: 3, rate: 67, streak: 0, best: 2, distribution: [0, 2, 0, 0, 0, 0] });
+  assert.match(shareText("#123", ids, practiceBook), /X\/6/);
+});
+
+function game(t, { practice = false, saved } = {}) {
+  const win = new Window({url: "https://example.org/zook/" + (practice ? "?practice" : ""),
+    settings: { disableJavaScriptFileLoading: true, disableCSSFileLoading: true, disableJavaScriptEvaluation: true }});
+  t.after(() => win.happyDOM.close());
+  win.document.body.innerHTML = html.split("<body>")[1].split("</body>")[0];
+  if (saved) win.localStorage.setItem("zook:v1", saved);
+  start(win);
+  const get = id => win.document.getElementById(id);
+  const type = title => {
+    get("title").value = title;
+    get("title").dispatchEvent(new win.Event("input"));
+  };
+  const enter = title => {
+    type(title);
+    get("guess").dispatchEvent(new win.Event("submit", { cancelable: true }));
+  };
+  return { win, get, enter, type, save: () => win.localStorage.getItem("zook:v1") };
+}
+
+test("practice supports keyboard selection, ignores authors and duplicates, and opens a spoiler-free score", async t => {
+  const { win, get, enter, type, save } = game(t, { practice: true });
+  enter("Emily Brontë");
+  assert.equal(get("count").textContent, "0 / 6");
+  type("pride");
+  for (const key of ["ArrowDown", "Enter"]) get("title").dispatchEvent(new win.KeyboardEvent("keydown", {key}));
+  assert.equal(get("title").value, "Pride and Prejudice");
+  get("guess").requestSubmit();
+  enter("Pride and Prejudice");
+  assert.match(get("message").textContent, /already/);
+  assert.equal(get("count").textContent, "1 / 6");
+  assert.equal(get("guesses").querySelectorAll(".tile.close").length, 1);
+  type("Wuth");
+  get("suggestions").firstElementChild.click();
+  get("guess").requestSubmit();
+  assert.equal(get("finish").open, true);
+  assert.match(get("round").textContent, /2\/6/);
+  assert.equal(get("score-grid").children.length, 10);
+  assert.equal(save(), null);
+  let shared;
+  win.navigator.share = async ({ text }) => { shared = text; };
+  get("share").click();
+  assert.match(shared, /2\/6\n🟨⬜🟩🟩🟩\n🟩🟩🟩🟩🟩/);
+  assert.doesNotMatch(shared, /Wuthering|Heights|Bront|Pride|Jane|souls/);
+  get("finish").close();
+  get("show-score").click();
+  assert.ok(get("finish").open);
+  get("finish").close();
+  get("stats").click();
+  assert.equal(get("played").textContent, "0");
+});
+
+test("a daily game resumes, ends after six misses, offers clipboard sharing and stays finished", async t => {
+  const first = game(t);
+  const answer = puzzle(new first.win.Date()).answer;
+  const wrong = books.filter(book => book !== answer).slice(0, 6);
+  assert.match(first.get("timer").textContent, /^\d\d:\d\d:\d\d$/);
+  first.enter(wrong[0].title);
+  const second = game(t, { saved: first.save() });
+  assert.equal(second.get("count").textContent, "1 / 6");
+  for (const book of wrong.slice(1)) second.enter(book.title);
+  const { win, get } = second;
+  assert.ok(get("finish").open);
+  assert.match(get("round").textContent, /X\/6/);
+  assert.equal(get("score-grid").children.length, 30);
+  assert.equal(get("solution-title").textContent, answer.title);
+  let copied;
+  win.navigator.share = undefined;
+  win.navigator.clipboard.writeText = async text => { copied = text; };
+  get("share").click();
+  await Promise.resolve();
+  assert.ok(copied.endsWith("https://zebrabookclub.com/zook/"));
+  assert.ok(!copied.includes(answer.title));
+  const last = game(t, { saved: second.save() });
+  assert.equal(last.get("guess").hidden, true);
+  assert.equal(last.get("finish").open, false);
+  assert.equal(last.get("count").textContent, "6 / 6");
+});

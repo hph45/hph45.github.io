@@ -10,7 +10,7 @@ export function start(win) {
   const element = (name, className, text) => {
     const node = doc.createElement(name);
     if (className) node.className = className;
-    if (text !== undefined) node.textContent = text;
+    if (text !== undefined) node.textContent = String(text);
     return node;
   };
   let day, answer, guesses, results, selected;
@@ -284,7 +284,7 @@ export function start(win) {
   get("stats").addEventListener("click", () => {
     load();
     const totals = stats(history, puzzle(new win.Date()).number);
-    for (const key of ["played", "rate", "streak", "best"]) get(key).textContent = totals[key];
+    for (const key of ["played", "rate", "streak", "best"]) get(key).textContent = String(totals[key]);
     get("distribution").replaceChildren(...totals.distribution.map((count, i) => {
       const item = element("li", "", i + 1);
       const bar = element("strong", "", count);
