@@ -19,40 +19,68 @@ export function puzzle(now = new Date()) {
   return { number: index + 1, date, answer };
 }
 
+export function nextReset(day) {
+  // Midnight in Los Angeles falls at 07:00 or 08:00 UTC. Check tomorrow’s offset.
+  const seven = day.date.getTime() + dayMs + 7 * 3600000;
+  return puzzle(new Date(seven)).number === day.number ? seven + 3600000 : seven;
+}
+
+export function remaining(ms) {
+  const seconds = Math.max(0, Math.ceil(ms / 1000));
+  return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
+    .map(n => String(n).padStart(2, "0")).join(":");
+}
+
 export function normalize(text) {
   return text.normalize("NFD").replace(/\p{Mark}/gu, "").toLowerCase()
     .replace(/&/g, " and ").replace(/[’'.]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 }
 
-const library = books.toSorted((a, b) => a.title.localeCompare(b.title, "en")).map(book => ({
+const library = [...books].sort((a, b) => a.title.localeCompare(b.title, "en")).map(book => ({
   book,
   title: normalize(book.title),
-  terms: normalize([book.title, book.author, book.aliases].join(" "))
+  terms: normalize([book.title, book.aliases].join(" "))
 }));
 
 export function search(text) {
   const query = normalize(text);
+  if (!query && text.trim()) return [];
   const words = query.split(" ");
   return library.filter(item => words.every(word => item.terms.includes(word)))
     .sort((a, b) => Number(b.title.startsWith(query)) - Number(a.title.startsWith(query)))
     .map(item => item.book);
 }
 
+const feedback = {
+  match: { mark: "✓", hint: "correct", square: "🟩" },
+  close: { mark: "≈", hint: "close", square: "🟨" },
+  miss: { mark: "×", hint: "not close", square: "⬜" }
+};
+
+function cell(label, value, state) {
+  return { label, value, state, ...feedback[state] };
+}
+
+function block(label, value, target, size, nearby) {
+  const index = Math.floor(value / size);
+  const distance = Math.abs(Math.floor(target / size) - index);
+  const low = index * size;
+  const state = distance === 0 ? "match" : distance <= nearby ? "close" : "miss";
+  return cell(label, low + "–" + (low + size - 1), state);
+}
+
+function category(label, value, target) {
+  return cell(label, value, value === target ? "match" : "miss");
+}
+
 export function compare(guess, answer) {
-  const period = book => Math.floor(book.year / 25);
-  const length = book => Math.min(4, Math.floor(book.words / 50));
   return [
-    ["Period", guess.year, Math.sign(period(answer) - period(guess))],
-    ["Genre", guess.genre, guess.genre === answer.genre ? 0 : null],
-    ["Length", guess.words + "k", Math.sign(length(answer) - length(guess))],
-    ["Author nationality", guess.nationality, guess.nationality === answer.nationality ? 0 : null],
-    ["Author gender", guess.gender, guess.gender === answer.gender ? 0 : null]
-  ].map(([label, value, direction]) => ({
-    label, value, match: direction === 0,
-    mark: direction === null ? "–" : direction === 0 ? "✓" : direction > 0 ? "↑" : "↓",
-    hint: direction === null ? "different" : direction === 0 ? "match" :
-      label === "Period" ? (direction > 0 ? "later" : "earlier") : (direction > 0 ? "longer" : "shorter")
-  }));
+    block("Publication date", guess.year, answer.year, 25, 1),
+    category("Genre", guess.genre, answer.genre),
+    block("Length in pages", guess.pages, answer.pages, 20, 3),
+    category("Author nationality", guess.nationality, answer.nationality),
+    category("Author gender", guess.gender, answer.gender)
+  ];
 }
 
 export function outcome(guesses, answer) {
@@ -102,7 +130,7 @@ export function stats(history, today) {
 export function shareText(label, guesses, answer) {
   const score = outcome(guesses, answer) === "won" ? guesses.length : "X";
   const grid = guesses.map(id => compare(byId.get(id), answer)
-    .map(cell => cell.match ? "🟩" : "⬜").join(""));
+    .map(cell => cell.square).join(""));
   const link = "https://zebrabookclub.com/zook/" + (answer === practiceBook ? "?practice" : "");
   return [`Zook ${label}  ${score}/${limit}`, ...grid, link].join("\n");
 }

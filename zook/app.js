@@ -1,4 +1,4 @@
-import { byId, compare, limit, normalize, outcome, practiceBook, puzzle, resume, search, shareText, stats } from "./game.js";
+import { byId, compare, limit, nextReset, normalize, outcome, practiceBook, puzzle, remaining, resume, search, shareText, stats } from "./game.js";
 
 const storageKey = "zook:v1";
 
@@ -15,9 +15,11 @@ export function start(win) {
   };
   let day, answer, guesses, results, selected;
   let history = {};
+  let resetAt, memoryOnly = false;
   let active = -1;
 
   function load() {
+    if (memoryOnly) return;
     try {
       const saved = JSON.parse(win.localStorage.getItem(storageKey));
       if (saved && typeof saved === "object" && !Array.isArray(saved)) history = saved;
@@ -32,7 +34,8 @@ export function start(win) {
     try {
       win.localStorage.setItem(storageKey, JSON.stringify(history));
     } catch {
-      get("reset").textContent = "Progress won’t save in this browser";
+      memoryOnly = true;
+      get("message").textContent = "Progress won’t save in this browser.";
     }
   }
 
@@ -53,8 +56,10 @@ export function start(win) {
     name.append(element("strong", "", book.title), element("span", "byline", book.author));
     title.append(name);
     const feedback = compare(book, answer);
-    feedback.forEach(({ label, value, mark, match, hint }, i) => {
-      const tile = element("div", match ? "tile match" : "tile");
+    feedback.forEach(({ label, value, mark, state, hint }, i) => {
+      const tile = element("div", "tile " + state);
+      if (i === 0) tile.title = "First published in " + book.year;
+      if (i === 2) tile.title = book.pages + " pages · ISBN " + book.isbn;
       tile.style.setProperty("--index", i);
       const icon = element("b", "", mark);
       icon.setAttribute("aria-hidden", "true");
@@ -75,8 +80,9 @@ export function start(win) {
     get("headline").textContent = won ? (guesses.length === 1 ? "First try!" : "You got it!") : "Out of guesses";
     get("solution-title").textContent = answer.title;
     get("solution-author").textContent = "by " + answer.author;
+    get("solution-details").textContent = answer.year + " · " + answer.pages + " pages · " + answer.genre;
     get("score-grid").replaceChildren(...guesses.flatMap(id =>
-      compare(byId.get(id), answer).map(cell => element("span", cell.match ? "match" : ""))));
+      compare(byId.get(id), answer).map(cell => element("span", cell.state))));
     get("shared").textContent = "";
     get("copy").hidden = true;
     get("finish").showModal();
@@ -119,10 +125,10 @@ export function start(win) {
     get("edition").textContent = practice ? "Practice" : "No. " + day.number;
     get("date").hidden = practice;
     get("daily").hidden = !practice;
-    if (practice) {
-      get("reset").textContent = "Practice doesn’t affect your stats";
-      get("practice").textContent = "Start over";
-    } else {
+    if (!practice) {
+      resetAt = nextReset(day);
+      get("timer").parentElement.hidden = false;
+      get("timer").textContent = remaining(resetAt - win.Date.now());
       get("date").dateTime = day.date.toISOString().slice(0, 10);
       get("date").textContent = day.date.toLocaleDateString("en-US", {
         timeZone: "UTC", month: "short", day: "numeric", year: "numeric"
@@ -157,7 +163,7 @@ export function start(win) {
     get("message").textContent = "";
     results = search(input.value);
     if (!results.length) {
-      get("message").textContent = "No book found. Try another title or author.";
+      get("message").textContent = "No title found. Try another book.";
       return;
     }
     const options = results.map((book, i) => {
@@ -165,8 +171,8 @@ export function start(win) {
       item.setAttribute("role", "option");
       item.setAttribute("aria-selected", "false");
       item.id = "option-" + i;
-      item.append(element("span", "", book.title),
-        element("small", "", book.author + (guesses.includes(book.id) ? " · Already guessed" : "")));
+      item.append(element("span", "", book.title));
+      if (guesses.includes(book.id)) item.append(element("small", "", "Already guessed"));
       return item;
     });
     list.replaceChildren(...options);
@@ -301,7 +307,12 @@ export function start(win) {
     win.addEventListener("storage", event => { if (event.key === storageKey) sync(); });
     win.addEventListener("pageshow", sync);
     doc.addEventListener("visibilitychange", () => { if (!doc.hidden) sync(); });
-    win.setInterval(sync, 30000);
+    win.setInterval(() => {
+      if (doc.hidden) return;
+      const now = win.Date.now();
+      if (now >= resetAt) sync();
+      get("timer").textContent = remaining(resetAt - now);
+    }, 1000);
   }
 }
 
