@@ -1497,6 +1497,10 @@ h2 {
     font-size: 0.95rem;
   }
 
+  .hero-action:first-child {
+    grid-column: 1 / -1;
+  }
+
   .reviews-shell {
     margin-top: 28px;
   }
