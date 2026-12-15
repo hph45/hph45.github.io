@@ -56,7 +56,7 @@ blockquote {
 }
 #title:focus { outline: none; box-shadow: inset 0 0 0 1px; }
 #title::placeholder { color: var(--dim); opacity: 1; }
-#clear, dialog button { width: 44px; height: 44px; font: 24px/1 var(--sans); }
+#clear, dialog form button { width: 44px; height: 44px; font: 24px/1 var(--sans); }
 #clear { position: absolute; top: calc(50% - 22px); right: 0; }
 .primary {
   justify-content: center;
@@ -93,7 +93,18 @@ blockquote {
 #result p { margin-top: 6px; }
 #answer { font-size: 1.4rem; font-weight: bold; }
 #author { color: var(--muted); }
-#share { padding-inline: 20px; height: 46px; gap: 10px; }
+#show-score { padding-inline: 16px; height: 46px; font-size: 1.04rem; }
+#finish { text-align: center; }
+#finish h2 { margin-top: 12px; font-size: 2.45rem; }
+#solution { line-height: 1.2; }
+#solution-title { font-size: 1.28rem; font-style: italic; }
+#solution-author, #invitation { color: var(--muted); }
+#score-grid { display: grid; grid-template-columns: repeat(5, 1fr); width: 168px; gap: 4px; margin: 20px auto; }
+#score-grid span { height: 20px; border-radius: 3px; }
+#score-grid span:not(.match) { background: #e1e0da; }
+#invitation { text-wrap: balance; }
+#share { width: 100%; padding-inline: 10px; height: 48px; gap: 10px; margin-top: 20px; }
+#shared:empty { margin: 0; }
 #shared:not(:empty), #copy { width: 100%; margin-top: 12px; color: var(--green); }
 #copy { height: 8em; }
 
@@ -187,7 +198,7 @@ dialog h3 { margin-bottom: 8px; }
   #clear { right: 87px; width: 32px; }
   #guess .primary { gap: 6px; padding: 0; width: 82px; }
   #result { padding: 12px; gap: 12px; }
-  #share { width: 100%; }
+  #show-score { width: 100%; }
   .board { margin-top: 20px; }
   .columns, .row { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
   .columns { font-size: clamp(.74rem, 3.35vw, .94rem); padding-bottom: 7px; }

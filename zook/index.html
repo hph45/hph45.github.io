@@ -73,9 +73,7 @@
         <h2 id="verdict" class="label" tabindex="-1"></h2>
         <p><a id="answer" target="_blank" rel="noopener"></a> <span id="author"></span></p>
       </div>
-      <button id="share" class="primary"><svg class="icon-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#share"/></svg> Share result</button>
-      <p id="shared" role="status"></p>
-      <textarea id="copy" aria-label="Copy your result" readonly hidden></textarea>
+      <button id="show-score" class="primary" aria-haspopup="dialog">View &amp; share score</button>
     </section>
 
     <section class="board" aria-label="Your guesses">
@@ -99,6 +97,18 @@
       <a id="practice" href="?practice">Practice round</a>
     </div>
   </main>
+
+  <dialog id="finish" aria-labelledby="headline" aria-describedby="solution invitation">
+    <form method="dialog"><button aria-label="Close">×</button></form>
+    <span class="label" id="round"></span>
+    <h2 id="headline"></h2>
+    <p id="solution"><strong id="solution-title"></strong><br><span id="solution-author"></span></p>
+    <div id="score-grid" aria-hidden="true"></div>
+    <p id="invitation">Send your score to friends and see how they do. The answer stays a secret.</p>
+    <button id="share" class="primary" autofocus><svg class="icon-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#share"/></svg> Share with friends</button>
+    <p id="shared" role="status"></p>
+    <textarea id="copy" aria-label="Copy your result" readonly hidden></textarea>
+  </dialog>
 
   <dialog id="rules" aria-labelledby="instructions">
     <form method="dialog"><button aria-label="Close">×</button></form>
