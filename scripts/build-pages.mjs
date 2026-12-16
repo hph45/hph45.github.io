@@ -13,7 +13,7 @@ export const PUBLIC_FILES = [
   "matchmaking/index.html", "matchmaking/styles.css", "matchmaking/app.js", "matchmaking/world-outline.svg", "matchmaking/books.csv",
   "admin/index.html", "admin/styles.css", "admin/app.js", "privacy/index.html", "terms/index.html", "support/index.html",
   "merch/index.html", "merch/styles.css", "merch/gallery.js",
-  "zook/index.html", "zook/styles.css", "zook/books.js", "zook/game.js", "zook/library.js", "zook/app.js",
+  "zook/index.html", "zook/styles.css", "zook/books.js", "zook/catalog.js", "zook/game.js", "zook/library.js", "zook/app.js",
   "assets/flags/LICENSE.txt",
 ];
 export const PUBLIC_DIRECTORIES = ["assets", "matchmaking/data"];

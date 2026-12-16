@@ -1,7 +1,8 @@
 import { books } from "./books.js?v=20261215.5";
+import { catalog } from "./catalog.js?v=20261215.6";
 
 export const limit = 6;
-export const byId = new Map(books.map(book => [book.id, book]));
+export const byId = new Map([...books, ...catalog].map(book => [book.id, book]));
 export const practiceBook = byId.get(768);
 const rotation = books.filter(book => book.id !== practiceBook.id);
 const calendar = new Intl.DateTimeFormat("en-US", {
@@ -33,22 +34,40 @@ export function remaining(ms) {
 
 export function normalize(text) {
   return text.normalize("NFD").replace(/\p{Mark}/gu, "").toLowerCase()
-    .replace(/&/g, " and ").replace(/[’'.]/g, "").replace(/[^\p{Letter}\p{Number}]+/gu, " ").trim();
+    .replace(/™/g, " tm ").replace(/&/g, " and ").replace(/[’'.]/g, "").replace(/[^\p{Letter}\p{Number}]+/gu, " ").trim();
 }
 
-const library = [...books].sort((a, b) => a.title.localeCompare(b.title, "en")).map(book => ({
-  book,
-  title: normalize(book.title),
-  terms: normalize([book.title, book.aliases].join(" "))
-}));
+// Keep searchable guesses separate from the daily rotation. Index every
+// translation under the same work so an alias cannot cost a second turn.
+const titles = new Map();
+const library = Array.from(byId.values(), book => {
+  const title = normalize(book.title);
+  const aliases = (Array.isArray(book.aliases) ? book.aliases : [book.aliases]).filter(Boolean).map(normalize);
+  const names = [title, ...aliases];
+  titles.set(title, book);
+  for (const name of aliases) if (!titles.has(name)) titles.set(name, book);
+  return { book, names, prefixes: names.map(n => n.replace(/^(the|a|an) /, "")) };
+});
 
-export function search(text) {
+export function exactTitle(text) {
+  return titles.get(normalize(text));
+}
+
+export function search(text, limit = 8) {
   const query = normalize(text);
-  if (!query && text.trim()) return [];
+  if (!query) return [];
+  const exact = titles.get(query);
+  const leading = [], alternate = [], contains = [], partial = [];
   const words = query.split(" ");
-  return library.filter(item => words.every(word => item.terms.includes(word)))
-    .sort((a, b) => Number(b.title.startsWith(query)) - Number(a.title.startsWith(query)))
-    .map(item => item.book);
+  for (const { book, names, prefixes } of library) {
+    if (book === exact) continue;
+    if (names[0].startsWith(query)) leading.push(book);
+    else if (names.some(n => n.startsWith(query)) || prefixes.some(n => n.startsWith(query))) alternate.push(book);
+    else if (names.some(n => n.includes(query))) contains.push(book);
+    else if (words.length > 1 && names.some(n => words.every(word => n.includes(word)))) partial.push(book);
+    if (leading.length >= limit) break;
+  }
+  return [...(exact ? [exact] : []), ...leading, ...alternate, ...contains, ...partial].slice(0, limit);
 }
 
 const feedback = {

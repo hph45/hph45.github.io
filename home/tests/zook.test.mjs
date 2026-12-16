@@ -2,8 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { Window } from "happy-dom";
+import { catalog } from "../../zook/catalog.js";
 import { books } from "../../zook/books.js";
-import { byId, compare, nextReset, normalize, outcome, practiceBook, puzzle, remaining,
+import { byId, compare, exactTitle, nextReset, normalize, outcome, practiceBook, puzzle, remaining,
   resume, search, shareText, stats } from "../../zook/game.js";
 import { start } from "../../zook/app.js";
 import { createLibrary, mainGenre } from "../../zook/library.js";
@@ -14,15 +15,15 @@ const html = await read("zook/index.html");
 
 test("Zook is reachable through both homepage menus and included in the public build", async () => {
   assert.equal((await read("index.html")).match(/href="\/zook\/"/g).length, 2);
-  for (const file of ["index.html", "game.js", "app.js", "books.js", "library.js", "styles.css"]) {
+  for (const file of ["index.html", "game.js", "app.js", "books.js", "catalog.js", "library.js", "styles.css"]) {
     assert.ok(PUBLIC_FILES.includes("zook/" + file));
   }
   assert.doesNotMatch(html, /zook-reader|href="\?practice"|title or author|Later or longer/i);
 });
 
-test("all books have unique titles, a quote, five clues and a print edition", () => {
+test("daily and practice books have unique titles, a quote, five clues and a print edition", () => {
   assert.equal(new Set(books.map(b => normalize(b.title))).size, books.length);
-  assert.equal(byId.size, books.length);
+  assert.equal(byId.size, books.length + catalog.length);
   for (const book of books) {
     assert.ok(book.author && book.genre && book.gender && book.nationality && book.quote);
     assert.ok(Number.isInteger(book.year) && Number.isInteger(book.pages) && book.pages > 0);
@@ -37,7 +38,9 @@ test("search is title-only and tolerates accents, punctuation and alternative ti
   assert.equal(search("les miserables")[0].title, "Les Misérables");
   assert.equal(search("pride & prejudice")[0].id, 1342);
   assert.equal(search("alice in wonderland")[0].id, 11);
-  for (const query of ["Emily Brontë", "jane austen", "shelley", "&&&!!!???////???xxx"]) {
+  // Books with an author’s name in their actual title still count.
+  assert.deepEqual(search("jane austen").map(b => b.title), ["The Jane Austen Book Club"]);
+  for (const query of ["Emily Brontë", "Antoine de Saint-Exupéry", "shelley", "&&&!!!???////???xxx"]) {
     assert.deepEqual(search(query), []);
   }
 });
@@ -184,9 +187,9 @@ test("new players see how to play once, and the daily header goes straight to th
   assert.ok(returning.get("rules").open);
 });
 
-const dune = {
-  key: "/works/OL893414W", title: "Dune", first_publish_year: 1965,
-  author_key: ["OL79034A"], author_name: ["Frank Herbert"],
+const external = {
+  key: "/works/OL893414W", title: "The Painted Library", first_publish_year: 1965,
+  author_key: ["OL79034A"], author_name: ["Example Author"],
   number_of_pages_median: 605, subject: ["Fiction", "Fiction, science fiction, general", "Fantasy"]
 };
 const reply = data => ({ ok: true, json: async () => data });
@@ -198,15 +201,15 @@ test("external title lookup enriches a book from its linked author, scores one g
     Date, AbortSignal, setTimeout: resolve => resolve(),
     async fetch(url) {
       urls.push(new URL(url));
-      if (url.includes("/search.json")) return reply({docs: [dune, dune, {...dune, title:"Frankenstein"}]});
+      if (url.includes("/search.json")) return reply({docs: [external, external, {...external, title:"Frankenstein"}]});
       if (url.includes("/authors/OL79034A")) return reply({remote_ids: {wikidata: "Q7934"}});
       return reply({ entities: { Q7934: { claims: { P21: claim("Q6581097"), P27: claim("Q30") } } } });
     }
   });
-  const options = await library.find("Dune");
+  const options = await library.find("The Painted Library");
   assert.equal(options.length, 1);
   const guess = await library.complete(options[0]);
-  assert.equal(urls[0].searchParams.get("title"), "Dune");
+  assert.equal(urls[0].searchParams.get("title"), "The Painted Library");
   assert.equal(urls[0].searchParams.has("author"), false);
   assert.equal(guess.nationality, "American");
   assert.equal(guess.gender, "Man");
@@ -215,22 +218,79 @@ test("external title lookup enriches a book from its linked author, scores one g
   assert.equal(compare(guess, byId.get(84))[1].state, "match");
   assert.equal(mainGenre(["Fantasy", "Science fiction"]), "Fantasy");
   assert.equal(mainGenre(["Fiction"]), null);
-  await library.complete((await library.find("Dune"))[0]);
+  await library.complete((await library.find("The Painted Library"))[0]);
   assert.equal(urls.length, 3);
 });
 
-test("external guesses survive a reload without a network call, with missing clues kept neutral", async t => {
+test("the expanded guess catalog has five clues, stable IDs and exact title lookup throughout", () => {
+  assert.ok(catalog.length > 7000);
+  const titles = new Set();
+  for (const book of byId.values()) {
+    const key = normalize(book.title);
+    assert.ok(key && !titles.has(key), book.title);
+    titles.add(key);
+    assert.equal(exactTitle(book.title).id, book.id);
+    assert.ok(book.author && book.genre && book.nationality && book.gender, book.title);
+    assert.ok(Number.isInteger(book.pages) && book.pages > 0, book.title);
+    assert.ok(Number.isInteger(book.year) && book.year > 0, book.title);
+    assert.ok(compare(book, practiceBook).every(cell => cell.state !== "unknown"), book.title);
+  }
+  for (const title of ["Project Hail Mary", "Dune", "The Hobbit", "Circe", "Normal People", "Fourth Wing", "1984"]) {
+    assert.equal(search(title)[0].title, title);
+  }
+  assert.equal(exactTitle("Dune Messiah").author, "Frank Herbert");
+});
+
+test("The Little Prince is instantly playable offline under the original and translated titles", t => {
+  const { win, get, enter, type, save } = game(t);
+  let requests = 0;
+  win.fetch = async () => { requests++; throw new Error("offline"); };
+  for (const title of ["the little prin", "the little prince", "Little Prince", "Le Petit Prince", "El Principito", "小王子"]) {
+    type(title);
+    assert.equal(get("suggestions").firstElementChild.textContent, "The Little Prince");
+  }
+  const book = exactTitle("Le Petit Prince");
+  assert.equal(book.id, "OL10263W");
+  assert.equal(book.author, "Antoine de Saint-Exupéry");
+  assert.deepEqual(compare(book, practiceBook).map(c => c.value),
+    ["1925–1949", "Fantasy", "80–99", "French", "Man"]);
+  enter("le petit prince");
+  assert.equal(get("count").textContent, "1 / 6");
+  assert.match(get("guesses").textContent, /The Little Prince/);
+  assert.equal(get("guesses").querySelectorAll(".unknown").length, 0);
+  enter("The Little Prince");
+  assert.match(get("message").textContent, /already/);
+  assert.equal(get("count").textContent, "1 / 6");
+  assert.equal(requests, 0);
+  const restored = game(t, {saved: save()});
+  assert.match(restored.get("guesses").textContent, /Antoine de Saint-Exupéry/);
+});
+
+test("incomplete external guesses no longer cost a turn, but old saves remain readable", async t => {
   const first = game(t);
-  first.win.fetch = async () => reply({docs: [{ ...dune, author_key: [], number_of_pages_median: null }]});
-  first.enter("Dune");
+  first.win.fetch = async () => reply({docs: [{ ...external, author_key: [], number_of_pages_median: null }]});
+  first.enter(external.title);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(first.get("count").textContent, "0 / 6");
+  assert.match(first.get("message").textContent, /guess wasn’t used/);
+  assert.equal(first.save(), null);
+  const old = {id:"OL893414W", title: external.title, author:"Example Author", year:1965, genre:"Sci-fi"};
+  assert.deepEqual(resume([old], practiceBook), [old]);
+  assert.equal(compare(old, practiceBook).filter(c => c.state === "unknown").length, 3);
+});
+
+test("an English edition outside the catalog gets complete feedback and survives a reload", async t => {
+  const first = game(t);
+  first.win.fetch = async () => reply({docs: [{ ...external, title: "La Bibliothèque peinte",
+    editions: {docs: [{title:external.title}]}, author_name: ["Mary Shelley"] }]});
+  first.enter(external.title);
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(first.get("count").textContent, "1 / 6");
-  assert.equal(first.get("guesses").querySelectorAll(".unknown").length, 3);
-  assert.doesNotMatch(first.get("feedback").textContent, /undefined|null|NaN/);
   const second = game(t, { saved: first.save() });
-  assert.match(second.get("guesses").textContent, /Dune/);
-  second.win.fetch = async () => reply({docs:[dune]});
-  second.enter("Dune");
+  assert.match(second.get("guesses").textContent, /The Painted Library/);
+  assert.equal(second.get("guesses").querySelectorAll(".unknown").length, 0);
+  second.win.fetch = async () => reply({docs:[external]});
+  second.enter(external.title);
   await new Promise(resolve => setImmediate(resolve));
   assert.match(second.get("message").textContent, /already/);
   second.enter(puzzle(new second.win.Date()).answer.title);
@@ -242,11 +302,11 @@ test("a stale, failed or empty lookup cannot consume a guess", async t => {
   const round = game(t);
   let finish;
   round.win.fetch = () => new Promise(resolve => { finish = resolve; });
-  round.enter("Dune");
+  round.enter(external.title);
   round.enter("Frankenstein");
-  finish(reply({ docs: [dune] }));
+  finish(reply({ docs: [external] }));
   await new Promise(resolve => setImmediate(resolve));
-  assert.doesNotMatch(round.get("guesses").textContent, /Dune/);
+  assert.doesNotMatch(round.get("guesses").textContent, /The Painted Library/);
   assert.equal(round.get("count").textContent, "1 / 6");
   const offline = game(t);
   offline.win.fetch = async () => { throw new Error("Offline"); };

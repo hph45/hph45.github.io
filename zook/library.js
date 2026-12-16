@@ -1,8 +1,7 @@
-import { books } from "./books.js?v=20261215.5";
-import { normalize } from "./game.js?v=20261215.5";
+import { byId, exactTitle, normalize } from "./game.js?v=20261215.6";
 
-const fields = "key,title,author_key,author_name,first_publish_year,number_of_pages_median,subject";
-const localAuthors = new Map(books.map(book => [normalize(book.author), book]));
+const fields = "key,title,author_key,author_name,first_publish_year,number_of_pages_median,subject,edition_count,editions,editions.title";
+const localAuthors = new Map(Array.from(byId.values(), book => [normalize(book.author), book]));
 const genres = [
   ["Sci-fi", /science fiction|sci fi|space opera|cyberpunk|dystopia/],
   ["Fantasy", /fantasy|fairy tales|magic realism/],
@@ -19,7 +18,12 @@ const genres = [
   ["Thriller", /thriller|suspense/],
   ["Poetry", /poetry|poems/],
   ["Biography", /biography/],
-  ["Literary", /literary fiction|fiction literary/]
+  ["Literary", /literary fiction|fiction literary/],
+  ["Philosophy", /philosophy/],
+  ["History", /^history$/],
+  ["Comics", /graphic novel|comic books/],
+  ["Self-help", /self help/],
+  ["Nonfiction", /non ?fiction/]
 ];
 
 // Prefer specific shelving terms over generic tags, using the catalog's order.
@@ -32,10 +36,11 @@ export function mainGenre(subjects) {
   return null;
 }
 
-function catalogBook(doc) {
+function catalogBook(doc, query) {
   const id = doc.key?.match(/^\/works\/(OL\d+W)$/)?.[1];
-  const title = doc.title?.trim();
-  if (!id || !title || title.length > 240) return null;
+  const edition = doc.editions?.docs?.[0]?.title?.trim();
+  const title = edition && normalize(edition).includes(query) ? edition : doc.title?.trim();
+  if (!id || !title || title.length > 240 || byId.has(id) || exactTitle(title) || exactTitle(doc.title || "")) return null;
   const author = doc.author_name?.[0] || "";
   const year = doc.first_publish_year;
   const pages = doc.number_of_pages_median;
@@ -95,15 +100,15 @@ export function createLibrary(win) {
       + "&fields=" + fields + "&lang=en&limit=8";
     const data = await read(url);
     const found = [];
-    for (const doc of data.docs) {
-      const book = catalogBook(doc);
+    // Prefer widely published works over adaptations with the same title.
+    for (const doc of data.docs.sort((a, b) => (b.edition_count || 0) - (a.edition_count || 0))) {
+      const book = catalogBook(doc, query);
       if (!book) continue;
       const title = normalize(book.title);
       if (found.some(item => item.id === book.id || normalize(item.title) === title)) continue;
-      if (books.some(item => normalize(item.title) === title)) continue;
       found.push(book);
     }
-    return found;
+    return found.sort((a, b) => Number(normalize(b.title) === query) - Number(normalize(a.title) === query));
   }
 
   async function complete(book) {

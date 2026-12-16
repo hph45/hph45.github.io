@@ -1,5 +1,5 @@
-import { createLibrary } from "./library.js?v=20261215.5";
-import { alreadyGuessed, byId, compare, guessBook, limit, nextReset, normalize, outcome, practiceBook, puzzle, remaining, resume, search, shareText, stats } from "./game.js?v=20261215.5";
+import { createLibrary } from "./library.js?v=20261215.6";
+import { alreadyGuessed, byId, compare, exactTitle, guessBook, limit, nextReset, normalize, outcome, practiceBook, puzzle, remaining, resume, search, shareText, stats } from "./game.js?v=20261215.6";
 
 const storageKey = "zook:v1";
 
@@ -62,7 +62,7 @@ export function start(win) {
     feedback.forEach(({ label, value, mark, state, hint }, i) => {
       const tile = element("div", "tile " + state);
       if (i === 0 && book.year) tile.title = "First published in " + book.year;
-      if (i === 2 && book.pages) tile.title = book.pages + (book.isbn ? " pages · ISBN " + book.isbn : " pages · Open Library median");
+      if (i === 2 && book.pages) tile.title = book.pages + " pages" + (book.isbn ? " · ISBN " + book.isbn : "");
       tile.style.setProperty("--index", i);
       const icon = element("b", "", mark);
       icon.setAttribute("aria-hidden", "true");
@@ -176,16 +176,18 @@ export function start(win) {
     results = [];
     const query = input.value.trim();
     if (!normalize(query)) return;
-    const local = search(query).slice(0, 8);
+    const local = search(query);
     display(local);
-    if (local.some(book => normalize(book.title) === normalize(query))) return;
+    if (exactTitle(query)) return;
     const token = revision;
     lookupTimer = win.setTimeout(async () => {
       if (!local.length) message("Searching for titles…", "loading");
       try {
         const found = await library.find(query);
         if (token !== revision) return;
-        display([...local, ...found]);
+        const exact = found.find(book => normalize(book.title) === normalize(query));
+        if (exact && active === -1) display([exact, ...local, ...found.filter(b => b !== exact)]);
+        else display([...local, ...found]);
         message(results.length ? "" : "No matching title found. Check the spelling or try another title.");
       } catch {
         if (token === revision && !local.length) message("Book search is unavailable. Try again in a moment.");
@@ -281,7 +283,7 @@ export function start(win) {
     if (!title) return message("Enter a book title first.");
 
     const exact = book => normalize(book.title) === title;
-    let book = selected || search(query).find(exact) || results.find(exact);
+    let book = selected || exactTitle(query) || results.find(exact);
     const token = ++attempt;
     form.setAttribute("aria-busy", "true");
     try {
@@ -291,7 +293,7 @@ export function start(win) {
         if (token !== attempt) return;
         book = found.find(exact);
         if (!book) {
-          const options = [...search(query).slice(0, 8), ...found];
+          const options = [...search(query), ...found];
           display(options);
           return message(options.length ? "Choose a title from the list." : "No matching title found. Please check the spelling.");
         }
@@ -301,8 +303,8 @@ export function start(win) {
         message("Checking book details…", "loading");
         book = await library.complete(book);
         if (token !== attempt) return;
-        if (!book.genre && !book.pages && !book.year && !book.gender && !book.nationality) {
-          return message("No clues are available for that title. Your guess wasn’t used.");
+        if (!book.genre || !book.pages || !book.year || !book.gender || !book.nationality) {
+          return message("We couldn’t verify all five clues for this book. Try another title. Your guess wasn’t used.");
         }
       }
     } catch {

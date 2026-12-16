@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="/styles.css?v=20261215.1">
   <link rel="stylesheet" href="/assets/page-motion.css">
   <link rel="stylesheet" href="./styles.css?v=20261215.4">
-  <script type="module" src="./app.js?v=20261215.5"></script>
+  <script type="module" src="./app.js?v=20261215.6"></script>
 </head>
 <body>
   <header class="site-header">
@@ -115,11 +115,12 @@
         <dt>Genre, author nationality and gender</dt>
         <dd>These must match exactly. Each book has one main genre.</dd>
       </dl>
-      <p class="note">A ? means a clue is missing. Only the right title wins.</p>
+      <p class="note">Only the right title wins. If a book is missing a clue, you keep your guess.</p>
       <button class="primary" id="play" autofocus>Play Zook <svg class="icon-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#arrow-right"/></svg></button>
     </form>
     <details><summary>Book sources</summary>
-      <p class="note">Quotes come from <a href="https://www.gutenberg.org/">Project Gutenberg</a>. Title searches use <a href="https://openlibrary.org/">Open Library</a> and author details may come from <a href="https://www.wikidata.org/">Wikidata</a>. Page counts can vary by edition.</p>
+      <p class="note">Quotes come from <a href="https://www.gutenberg.org/">Project Gutenberg</a>. Page counts vary by edition. We look up additional titles in <a href="https://openlibrary.org/">Open Library</a>.</p>
+      <p class="note">Our <a href="./catalog.js?v=20261215.6">guess catalog</a> adapts <a href="https://github.com/zygmuntz/goodbooks-10k">Goodbooks-10k by Zygmunt Zając</a> and <a href="https://github.com/malcolmosh/goodbooks-10k-extended">malcolmosh’s extension</a>, with author data from <a href="https://www.wikidata.org/">Wikidata</a> and our own additions and corrections. The catalog is licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
     </details>
   </dialog>
   <dialog id="statistics" aria-labelledby="record">
