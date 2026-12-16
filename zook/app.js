@@ -1,5 +1,6 @@
-import { createLibrary } from "./library.js?v=20261215.7";
-import { alreadyGuessed, byId, compare, exactTitle, guessBook, limit, nextReset, normalize, outcome, practiceBook, puzzle, remaining, resume, search, shareText, stats } from "./game.js?v=20261215.7";
+import { createLibrary } from "./library.js?v=20261216.1";
+import { amazonLink, createResults } from "./results.js?v=20261216.1";
+import { alreadyGuessed, byId, compare, exactTitle, guessBook, limit, nextReset, normalize, outcome, practiceBook, puzzle, remaining, resume, search, shareText, stats } from "./game.js?v=20261216.1";
 
 const storageKey = "zook:v1";
 
@@ -15,6 +16,7 @@ export function start(win) {
     return node;
   };
   const library = createLibrary(win);
+  const globalStats = createResults(win);
   let day, answer, guesses, results = [], selected;
   let lookupTimer, revision = 0, attempt = 0;
   let history = {};
@@ -81,14 +83,32 @@ export function start(win) {
     const won = outcome(guesses, answer) === "won";
     get("round").textContent = `Zook ${practice ? "Practice" : "#" + day.number} · ${won ? guesses.length : "X"}/${limit}`;
     get("headline").textContent = won ? (guesses.length === 1 ? "First try!" : "You got it!") : "Out of guesses";
-    get("solution-title").textContent = answer.title;
-    get("solution-author").textContent = "by " + answer.author;
-    get("solution-details").textContent = answer.year + " · " + answer.pages + " pages · " + answer.genre;
     get("score-grid").replaceChildren(...guesses.flatMap(id =>
       compare(guessBook(id), answer).map(cell => element("span", cell.state))));
     get("shared").textContent = "";
     get("copy").hidden = true;
     get("finish").showModal();
+  }
+
+  function revealBook() {
+    for (const id of ["result-link", "solution-link"]) {
+      const link = get(id);
+      link.href = amazonLink(answer);
+      const cover = link.querySelector("img");
+      cover.hidden = false;
+      cover.onerror = () => { cover.hidden = true; };
+      cover.src = "/assets/zook-covers/" + answer.isbn + ".jpg";
+    }
+    get("answer").textContent = get("solution-title").textContent = answer.title;
+    get("author").textContent = get("solution-author").textContent = "by " + answer.author;
+    get("solution-details").textContent = answer.year + " · " + answer.pages + " pages · " + answer.genre;
+    get("read-free").href = "https://www.gutenberg.org/ebooks/" + answer.gutenbergId;
+  }
+
+  function report(fresh = false) {
+    if (practice) return;
+    const state = outcome(guesses, answer);
+    if (state !== "playing") globalStats.record(day.number, state === "won", guesses.length, fresh);
   }
 
   function draw(animate = false) {
@@ -103,9 +123,7 @@ export function start(win) {
       get("verdict").textContent = state === "won"
         ? `Solved in ${guesses.length} ${guesses.length === 1 ? "guess" : "guesses"}!`
         : "Out of guesses · The book was";
-      get("answer").textContent = answer.title;
-      get("answer").href = "https://www.gutenberg.org/ebooks/" + answer.id;
-      get("author").textContent = "by " + answer.author;
+      revealBook();
       if (animate) {
         get("show-score").focus({ preventScroll: true });
         showScore();
@@ -137,6 +155,8 @@ export function start(win) {
     get("copy").hidden = true;
     if (changed) get("message").textContent = "It’s a new day. A fresh book is ready.";
     draw();
+    if (changed && get("statistics").open) get("statistics").close();
+    if (!changed) report();
     return changed;
   }
 
@@ -319,6 +339,7 @@ export function start(win) {
     save();
     input.blur();
     draw(true);
+    report(true);
   });
 
   get("show-score").addEventListener("click", showScore);
@@ -347,9 +368,10 @@ export function start(win) {
     try { win.localStorage.setItem(welcomeKey, "seen"); } catch { /* private browsing */ }
   });
   get("help").addEventListener("click", () => get("rules").showModal());
-  get("stats").addEventListener("click", () => {
+  get("stats").addEventListener("click", async () => {
     load();
-    const totals = stats(history, puzzle(new win.Date()).number);
+    const today = puzzle(new win.Date()).number;
+    const totals = stats(history, today);
     for (const key of ["played", "rate", "streak", "best"]) get(key).textContent = String(totals[key]);
     get("distribution").replaceChildren(...totals.distribution.map((count, i) => {
       const item = element("li", "", i + 1);
@@ -358,7 +380,21 @@ export function start(win) {
       item.append(bar);
       return item;
     }));
+    const status = get("global-message");
+    get("global-totals").hidden = true;
+    status.hidden = false;
+    status.textContent = "Loading results…";
     get("statistics").showModal();
+    if (day.number === today) report();
+    const daily = await globalStats.today(today);
+    if (!get("statistics").open || puzzle(new win.Date()).number !== today) return;
+    if (!daily || daily.played === "0") {
+      status.textContent = daily ? "No finished games yet today." : "Global results are temporarily unavailable.";
+      return;
+    }
+    for (const key of ["played", "rate", "average"]) get("global-" + key).textContent = daily[key];
+    status.hidden = true;
+    get("global-totals").hidden = false;
   });
   for (const dialog of doc.querySelectorAll("dialog")) {
     dialog.addEventListener("click", event => {
@@ -373,6 +409,7 @@ export function start(win) {
   try { firstVisit = !win.localStorage.getItem(welcomeKey); } catch { /* private browsing */ }
   if (firstVisit && !guesses.length) get("rules").showModal();
   if (!practice) {
+    win.addEventListener("online", () => { sync(); report(); });
     win.addEventListener("storage", event => { if (event.key === storageKey) sync(); });
     win.addEventListener("pageshow", sync);
     doc.addEventListener("visibilitychange", () => { if (!doc.hidden) sync(); });

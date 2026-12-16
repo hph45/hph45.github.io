@@ -89,20 +89,44 @@ blockquote {
 #suggestions small, .byline { color: var(--dim); font-size: .88rem; }
 #message, #shared { font: .9rem/1.5 var(--sans); color: #823319; }
 #message:not(:empty) { margin-top: 9px; }
-#result { flex-wrap: wrap; justify-content: space-between; padding: 17px 20px; background: var(--paper); border-block: 1px solid; }
-#result div { flex: 1 1 280px; padding-right: 12px; }
+#result { flex-wrap: wrap; gap: 12px; padding: 17px 20px; background: var(--paper); border-block: 1px solid; }
+.result-book { flex: 1 1 300px; }
 #verdict { outline: none; }
-#result p { margin-top: 6px; }
-#answer { font-size: 1.4rem; font-weight: bold; }
+#result-link { margin: 10px 0 6px; }
+#result-link .cover { max-width: 70px; max-height: 98px; }
+#answer { display: block; margin-bottom: 3px; font-size: 1.4rem; }
 #author { color: var(--muted); }
+#read-free { font: .8rem var(--sans); color: var(--dim); }
 #show-score { padding-inline: 16px; height: 46px; font-size: 1.04rem; }
 #finish { text-align: center; }
-#finish h2 { margin-top: 12px; font-size: 2.45rem; }
-#solution { line-height: 1.2; }
-#solution-title { font-size: 1.28rem; font-style: italic; }
+#finish h2 { margin-top: 6px; font-size: clamp(1.85rem, 8vw, 2.45rem); line-height: 1.05; outline: none; }
+#solution { margin-top: 18px; padding-block: 15px 10px; border-block: 1px solid var(--line-soft); }
+.book-link {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 4vw, 22px);
+  text-align: left;
+  text-decoration: none;
+  line-height: 1.18;
+}
+.book-link > span { min-width: 0; overflow-wrap: anywhere; }
+.cover {
+  max-width: 31%;
+  max-height: clamp(108px, 19dvh, 152px);
+  width: auto;
+  height: auto;
+  border-radius: 2px 4px 4px 2px;
+  box-shadow: 0 1px 3px #0002, 0 6px 10px -4px #0004;
+}
+.shop { display: block; margin-top: 12px; font: 600 .84rem/1.35 var(--sans); text-decoration: underline; }
+.book-link:hover .shop { color: var(--green); }
+.disclosure { display: block; margin-top: 8px; color: var(--dim); font: .74rem/1.4 var(--sans); text-wrap: balance; }
+#solution .disclosure { margin-top: 14px; }
+#solution-title { display: block; font-size: 1.4rem; letter-spacing: -.02em; text-wrap: balance; }
+#solution-author { display: block; margin-top: 4px; }
 #solution-author, #invitation { color: var(--muted); }
-#score-grid { display: grid; grid-template-columns: repeat(5, 1fr); width: 168px; gap: 4px; margin: 20px auto; }
-#score-grid span { height: 20px; border-radius: 3px; }
+#score-grid { display: grid; grid-template-columns: repeat(5, 1fr); width: 145px; gap: 4px; margin: 16px auto; }
+#score-grid span { height: clamp(11px, 2.1dvh, 18px); border-radius: 3px; }
 #solution-details { display: block; color: var(--dim); margin-top: 8px; font: .84rem var(--sans); }
 #invitation { text-wrap: balance; }
 #share { width: 100%; padding-inline: 10px; height: 48px; gap: 10px; margin-top: 20px; }
@@ -199,6 +223,10 @@ dialog p, .totals { margin-top: 16px; }
 .note { font-size: .93rem; color: var(--dim); }
 .totals { display: flex; justify-content: space-between; text-align: center; }
 .totals strong { display: block; font-size: 2rem; }
+#global { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line-soft); }
+#global h3 { margin: 0; }
+#global .totals { font-size: .95rem; line-height: 1.15; margin-top: 12px; }
+#global strong { color: var(--green); font-size: 1.65rem; margin-bottom: 4px; }
 dialog h3 { margin-bottom: 8px; }
 #distribution li { display: flex; gap: 10px; align-items: center; margin: 4px 0; }
 #distribution strong { min-width: 24px; background: black; color: white; font: 600 .78rem/1.85 var(--sans); padding-right: 7px; text-align: right; }
@@ -226,6 +254,9 @@ dialog h3 { margin-bottom: 8px; }
   #clear { right: 87px; width: 32px; }
   #guess .primary { gap: 6px; padding: 0; width: 82px; }
   #result { padding: 12px; gap: 12px; }
+  #finish { padding: 22px 20px; }
+  #solution-title { font-size: 1.23rem; }
+  #solution-details { font-size: .77rem; }
   #show-score { width: 100%; }
   .board { margin-top: 20px; }
   .columns, .row { grid-template-columns: 1.18fr .96fr .94fr 1.04fr .88fr; gap: 4px; }
@@ -248,4 +279,15 @@ dialog h3 { margin-bottom: 8px; }
   #title { padding-left: 9px; }
   .columns, .row { gap: 2px; }
   dialog { padding: 20px; }
+}
+@media (max-height: 720px) {
+  #finish { padding: 16px; max-height: 94dvh; }
+  #finish form { top: 4px; right: 4px; }
+  #solution { margin-top: 10px; padding-block: 10px 8px; }
+  #solution .disclosure, #share { margin-top: 10px; }
+  #solution-title { font-size: 1.15rem; }
+  #solution .cover { max-height: 110px; }
+  #score-grid { gap: 3px; margin: 10px auto; }
+  #score-grid span { height: 11px; }
+  #invitation { margin-top: 10px; font-size: .97rem; line-height: 1.2; }
 }

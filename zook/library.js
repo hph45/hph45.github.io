@@ -1,4 +1,4 @@
-import { byId, exactTitle, normalize } from "./game.js?v=20261215.7";
+import { byId, exactTitle, normalize } from "./game.js?v=20261216.1";
 
 const fields = "key,title,author_key,author_name,first_publish_year,number_of_pages_median,subject,edition_count,editions,editions.title";
 const localAuthors = new Map();

@@ -46,8 +46,8 @@
   <link rel="icon" type="image/jpeg" href="/zebra%20white.jpeg">
   <link rel="stylesheet" href="/styles.css?v=20261215.1">
   <link rel="stylesheet" href="/assets/page-motion.css">
-  <link rel="stylesheet" href="./styles.css?v=20261215.8">
-  <script type="module" src="./app.js?v=20261215.7"></script>
+  <link rel="stylesheet" href="./styles.css?v=20261216.1">
+  <script type="module" src="./app.js?v=20261216.1"></script>
 </head>
 <body>
   <header class="site-header">
@@ -72,7 +72,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4.7 2.47c-1.1.73-1.7 1.09-1.7 2.53m0 3h.01"/></svg>
         <span>How to play</span>
       </button>
-      <button class="tool" id="stats" aria-haspopup="dialog" aria-label="Your stats">
+      <button class="tool" id="stats" aria-haspopup="dialog" aria-label="Your stats and global results">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V11h6v10zm6 0V3h6v18zm6 0V8h6v13z"/></svg>
         <span>Stats</span>
       </button>
@@ -97,9 +97,16 @@
     </form>
     <p id="message" role="status"></p>
     <section id="result" aria-labelledby="verdict" data-nosnippet hidden>
-      <div>
+      <div class="result-book">
         <h2 id="verdict" class="label" tabindex="-1"></h2>
-        <p><a id="answer" target="_blank" rel="noopener"></a> <span id="author"></span></p>
+        <a id="result-link" class="book-link" target="_blank" rel="sponsored noopener">
+          <img class="cover" alt="">
+          <span><strong id="answer"></strong> <span id="author"></span>
+            <span class="shop">Buy on Amazon ↗</span>
+          </span>
+        </a>
+        <a id="read-free" target="_blank" rel="noopener">Read free on Project Gutenberg</a>
+        <small class="disclosure">As an Amazon Associate I earn from qualifying purchases.</small>
       </div>
       <button id="show-score" class="primary" aria-haspopup="dialog">View &amp; share score</button>
     </section>
@@ -117,7 +124,7 @@
       <p class="visually-hidden" role="status" id="feedback"></p>
     </section>
     <footer class="game-footer">
-      <p>Zook is a free daily book guessing game from Zebra Book Club.</p>
+      <p>Zook is a free daily book guessing game from Zebra Book Club. <a href="/privacy/#zook">Privacy</a></p>
       <div class="countdown" data-nosnippet hidden>Next Zook <span role="timer" id="timer"></span></div>
     </footer>
   </main>
@@ -125,11 +132,22 @@
   <dialog id="finish" aria-labelledby="headline" aria-describedby="solution invitation">
     <form method="dialog"><button aria-label="Close">×</button></form>
     <span class="label" id="round"></span>
-    <h2 id="headline"></h2>
-    <p id="solution"><span data-nosnippet><strong id="solution-title"></strong><br><span id="solution-author"></span><small id="solution-details"></small></span></p>
+    <h2 id="headline" tabindex="-1" autofocus></h2>
+    <div id="solution" data-nosnippet>
+      <a id="solution-link" class="book-link" target="_blank" rel="sponsored noopener">
+        <img class="cover" alt="">
+        <span>
+          <strong id="solution-title"></strong>
+          <span id="solution-author"></span>
+          <small id="solution-details"></small>
+          <span class="shop">Buy on Amazon ↗</span>
+        </span>
+      </a>
+      <small class="disclosure">As an Amazon Associate I earn from qualifying purchases.</small>
+    </div>
     <div id="score-grid" aria-hidden="true"></div>
-    <p id="invitation">Send your score to friends and see how they do. The answer stays a secret.</p>
-    <button id="share" class="primary" autofocus><svg class="icon-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#share"/></svg> Share with friends</button>
+    <p id="invitation">Send your score to friends without revealing the book.</p>
+    <button id="share" class="primary"><svg class="icon-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#share"/></svg> Share with friends</button>
     <p id="shared" role="status"></p>
     <textarea id="copy" aria-label="Copy your result" readonly hidden></textarea>
   </dialog>
@@ -157,8 +175,9 @@
     </form>
     <details><summary>Book sources</summary>
       <p class="note">Quotes come from <a href="https://www.gutenberg.org/">Project Gutenberg</a>. Page counts vary by edition. We look up additional titles in <a href="https://openlibrary.org/">Open Library</a>.</p>
-      <p class="note">Our <a href="./catalog.js?v=20261215.7">guess catalog</a> adapts <a href="https://github.com/zygmuntz/goodbooks-10k">Goodbooks-10k by Zygmunt Zając</a> and <a href="https://github.com/malcolmosh/goodbooks-10k-extended">malcolmosh’s extension</a>, with author data from <a href="https://www.wikidata.org/">Wikidata</a> and our own additions and corrections. The catalog is licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
+      <p class="note">Our <a href="./catalog.js?v=20261216.1">guess catalog</a> and daily book data adapt <a href="https://github.com/zygmuntz/goodbooks-10k">Goodbooks-10k by Zygmunt Zając</a> and <a href="https://github.com/malcolmosh/goodbooks-10k-extended">malcolmosh’s extension</a>, with author data from <a href="https://www.wikidata.org/">Wikidata</a> and our own additions and corrections. The book data is licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
     </details>
+    <p class="note">Finished daily games count toward <a href="/privacy/#zook">anonymous global stats</a>. Scores exclude the titles you guessed.</p>
   </dialog>
   <dialog id="statistics" aria-labelledby="record">
     <form method="dialog"><button aria-label="Close">×</button></form>
@@ -172,6 +191,15 @@
     <h3>Guesses to win</h3>
     <ol id="distribution"></ol>
     <p class="note">Daily rounds finished in this browser. Practice rounds don’t count.</p>
+    <section id="global" aria-labelledby="global-heading" aria-live="polite">
+      <h3 id="global-heading">Today around the world</h3>
+      <p class="note" id="global-message">Loading results…</p>
+      <div class="totals" id="global-totals" hidden>
+        <div><strong id="global-played"></strong>Finished</div>
+        <div><strong id="global-rate"></strong>Solved</div>
+        <div><strong id="global-average"></strong>Avg. guesses<br>to solve</div>
+      </div>
+    </section>
   </dialog>
 </body>
 </html>

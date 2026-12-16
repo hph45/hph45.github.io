@@ -1,12 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { Window } from "happy-dom";
 import { catalog } from "../../zook/catalog.js";
 import { books } from "../../zook/books.js";
 import { byId, compare, exactTitle, nextReset, normalize, outcome, practiceBook, puzzle, remaining,
   resume, search, shareText, stats } from "../../zook/game.js";
 import { start } from "../../zook/app.js";
+import { amazonLink } from "../../zook/results.js";
 import { createLibrary, mainGenre } from "../../zook/library.js";
 import { PUBLIC_FILES } from "../../scripts/build-pages.mjs";
 
@@ -15,7 +17,7 @@ const html = await read("zook/index.html");
 
 test("Zook is reachable through both homepage menus and included in the public build", async () => {
   assert.equal((await read("index.html")).match(/href="\/zook\/"/g).length, 2);
-  for (const file of ["index.html", "game.js", "app.js", "books.js", "catalog.js", "library.js", "styles.css"]) {
+  for (const file of ["index.html", "game.js", "app.js", "books.js", "catalog.js", "library.js", "results.js", "styles.css"]) {
     assert.ok(PUBLIC_FILES.includes("zook/" + file));
   }
   assert.doesNotMatch(html, /zook-reader|href="\?practice"|title or author|Later or longer/i);
@@ -56,9 +58,14 @@ test("Zook has one crawlable daily URL, a spoiler-free description and a matchin
 
 test("daily and practice books have unique titles, a quote, five clues and a print edition", () => {
   assert.equal(new Set(books.map(b => normalize(b.title))).size, books.length);
+  assert.equal(new Set(books.map(b => normalize(b.quote))).size, books.length);
+  assert.equal(new Set(books.map(b => b.gutenbergId)).size, books.length);
   assert.equal(byId.size, books.length + catalog.length);
   for (const book of books) {
+    assert.ok(Number.isInteger(book.gutenbergId) && book.gutenbergId > 0);
     assert.ok(book.author && book.genre && book.gender && book.nationality && book.quote);
+    assert.ok(!(" " + normalize(book.quote) + " ").includes(" " + normalize(book.title) + " "), book.title);
+    for (const alias of [book.aliases].flat().filter(Boolean)) assert.equal(exactTitle(alias).id, book.id, alias);
     assert.ok(Number.isInteger(book.year) && Number.isInteger(book.pages) && book.pages > 0);
     assert.match(book.isbn, /^97[89]\d{10}$/);
     assert.equal([...book.isbn].reduce((sum, n, i) => sum + n * (i % 2 ? 3 : 1), 0) % 10, 0, book.title);
@@ -105,11 +112,28 @@ test("rounds roll at midnight Pacific including both daylight saving transitions
     assert.equal(puzzle(new Date(reset - 1)).number, day.number);
     assert.equal(puzzle(new Date(reset)).number, day.number + 1);
   }
-  const days = Array.from({length: books.length - 1}, (_, i) => puzzle(new Date(Date.UTC(2026, 11, 15 + i, 12))).answer);
-  assert.equal(new Set(days.map(book => book.id)).size, days.length);
-  assert.ok(!days.some(book => book.id === practiceBook.id));
   assert.equal(remaining(1), "00:00:01");
   assert.equal(remaining(3601000), "01:00:01");
+});
+
+test("at least 300 different daily titles play before the rotation wraps, excluding practice", () => {
+  const size = books.length - 1;
+  assert.ok(size >= 300);
+  const seen = new Set();
+  const first = puzzle(new Date("2026-12-15T08:00:00Z"));
+  let day = first;
+  for (let i = 1; i <= size; i++) {
+    assert.equal(day.number, i);
+    assert.notEqual(day.answer.id, practiceBook.id);
+    seen.add(normalize(day.answer.title));
+    const reset = nextReset(day);
+    assert.equal(puzzle(new Date(reset - 1)).answer, day.answer);
+    const next = puzzle(new Date(reset));
+    assert.notEqual(next.answer.author, day.answer.author);
+    day = next;
+  }
+  assert.equal(seen.size, size);
+  assert.equal(day.answer, first.answer);
 });
 
 test("only the exact title wins, and a round ends on the first win or sixth miss", () => {
@@ -125,12 +149,20 @@ test("only the exact title wins, and a round ends on the first win or sixth miss
   assert.match(shareText("#123", ids, practiceBook), /X\/6/);
 });
 
-function game(t, { practice = false, saved, firstVisit = false } = {}) {
-  const win = new Window({url: "https://example.org/zook/" + (practice ? "?practice" : ""),
+function game(t, { practice = false, saved, firstVisit = false, now, live, fetch, pending } = {}) {
+  const host = live ? "https://zebrabookclub.com" : "https://example.org";
+  const win = new Window({url: host + "/zook/" + (practice ? "?practice" : ""),
     settings: { disableJavaScriptFileLoading: true, disableCSSFileLoading: true, disableJavaScriptEvaluation: true }});
   t.after(() => win.happyDOM.close());
+  if (now !== undefined) {
+    win.Date = class extends Date {
+      constructor(...args) { super(...(args.length ? args : [now])); }
+      static now() { return now; }
+    };
+  }
   win.document.body.innerHTML = html.split("<body>")[1].split("</body>")[0];
-  win.fetch = async () => ({ ok: true, json: async () => ({ docs: [] }) });
+  win.fetch = fetch || (async () => ({ ok: true, json: async () => ({ docs: [] }) }));
+  if (pending) win.localStorage.setItem("zook:pending-result", pending);
   if (!firstVisit) win.localStorage.setItem("zook:instructions", "seen");
   if (saved) win.localStorage.setItem("zook:v1", saved);
   start(win);
@@ -145,6 +177,111 @@ function game(t, { practice = false, saved, firstVisit = false } = {}) {
   };
   return { win, get, enter, type, save: () => win.localStorage.getItem("zook:v1") };
 }
+
+test("a former guess-only title keeps its saved ID and links to the right book after a win", t => {
+  const now = Date.UTC(2026, 11, 15 + 75, 12);
+  const first = game(t, { now });
+  first.enter("The Man in the Iron Mask");
+  assert.equal(first.get("headline").textContent, "First try!");
+  assert.deepEqual(JSON.parse(first.save())[76], { answer: "GR2971402", guesses: ["GR2971402"] });
+  const resumed = game(t, { now, saved: first.save() });
+  assert.equal(resumed.get("guess").hidden, true);
+  assert.equal(resumed.get("read-free").href, "https://www.gutenberg.org/ebooks/2759");
+  resumed.get("stats").click();
+  assert.equal(resumed.get("streak").textContent, "1");
+});
+
+test("every answer has a local JPEG and a tagged Amazon product link for its print edition", async () => {
+  const images = new Set();
+  for (const book of books) {
+    const url = new URL(amazonLink(book));
+    assert.equal(url.origin, "https://www.amazon.com");
+    assert.equal(url.search, "?tag=zebrabookclub-20");
+    assert.match(url.pathname, /^\/dp\/[A-Z0-9]{10}$/);
+    if (book.isbn.startsWith("978")) {
+      const isbn = url.pathname.slice(4);
+      assert.equal(isbn.slice(0, 9), book.isbn.slice(3, 12));
+      assert.equal([...isbn].reduce((n, c, i) => n + (c === "X" ? 10 : +c) * (10 - i), 0) % 11, 0);
+    }
+    const cover = await readFile(new URL("../../assets/zook-covers/" + book.isbn + ".jpg", import.meta.url));
+    assert.equal(cover.readUInt16BE(), 0xffd8, book.title);
+    assert.ok(cover.length > 2000, book.title);
+    images.add(createHash("sha256").update(cover).digest("hex"));
+  }
+  assert.equal(images.size, books.length);
+  assert.match(amazonLink(exactTitle("Peter Pan")), /\/dp\/B0GFZ9KLX6\?/);
+  assert.match(amazonLink(exactTitle("Moby-Dick")), /\/dp\/B0GFT942WQ\?/);
+});
+
+const settle = () => new Promise(resolve => setImmediate(resolve));
+test("daily finishes submit a minimal result without credentials, with no backfill or practice submissions", async t => {
+  const now = Date.parse("2026-12-16T12:00:00Z");
+  const calls = [];
+  const fetch = async (url, options) => {
+    calls.push({ url, options });
+    return { ok: true, json: async () => ({ puzzle: 2, played: 8, wins: 6, winning_guesses: 15 }) };
+  };
+  const opts = { now, live: true, fetch };
+  const round = game(t, opts);
+  round.enter("Dracula");
+  assert.equal(calls.length, 0);
+  assert.equal(round.win.document.querySelector(".cover[src]"), null);
+  round.enter("The Great Gatsby");
+  await settle();
+  const { url, options } = calls[0];
+  assert.ok(url.endsWith("/rpc/record_zook_result"));
+  assert.equal(options.credentials, "omit");
+  assert.equal(options.referrerPolicy, "no-referrer");
+  assert.deepEqual(Object.keys(options.headers).sort(), ["Content-Type", "apikey"]);
+  const body = JSON.parse(options.body);
+  assert.match(body.p_receipt, /^[\da-f-]{36}$/);
+  assert.deepEqual(body, { p_puzzle: 2, p_guesses: 2, p_won: true, p_receipt: body.p_receipt });
+  for (const id of ["solution-link", "result-link"]) {
+    const link = round.get(id);
+    assert.equal(link.href, "https://www.amazon.com/dp/059320106X?tag=zebrabookclub-20");
+    assert.ok(link.relList.contains("sponsored") && link.relList.contains("noopener"));
+    assert.match(link.querySelector("img").src, /zook-covers\/9780593201060.jpg$/);
+  }
+  game(t, { ...opts, saved: round.save() });
+  game(t, { ...opts, practice: true }).enter(practiceBook.title);
+  game(t, { ...opts, live: false }).enter("The Great Gatsby");
+  assert.equal(calls.length, 1);
+  round.get("finish").close();
+  round.get("stats").click();
+  await settle();
+  assert.ok(calls[1].url.endsWith("/rpc/get_zook_stats"));
+  assert.equal(calls[1].options.body, "{}");
+  assert.equal(round.get("global-rate").textContent, "75%");
+  assert.equal(round.get("global-average").textContent, "2.50");
+  assert.equal(round.get("global-played").textContent, "8");
+  assert.equal(round.get("played").textContent, "1");
+});
+
+test("losses retry with the same receipt after an outage and cannot reappear on another day", async t => {
+  const requests = [];
+  const opts = { now: Date.parse("2026-12-16T18:00:00Z"), live: true, fetch: async (_, options) => {
+    requests.push(JSON.parse(options.body));
+    if (requests.length === 1) throw new Error("offline");
+    return { ok: true };
+  }};
+  const round = game(t, opts);
+  for (const book of books.slice(2, 8)) round.enter(book.title);
+  await settle();
+  assert.equal(requests[0].p_won, false);
+  assert.equal(requests[0].p_guesses, 6);
+  assert.equal(round.get("finish").open, true);
+  const pending = round.win.localStorage.getItem("zook:pending-result");
+  const reload = game(t, { ...opts, pending, saved: round.save() });
+  await settle();
+  assert.deepEqual(requests[1], requests[0]);
+  assert.equal(reload.win.localStorage.getItem("zook:pending-result"), null);
+  const next = game(t, { ...opts, pending, saved: round.save(), now: opts.now + 86400000 });
+  next.enter(books[2].title);
+  await settle();
+  assert.equal(requests.length, 3);
+  assert.equal(requests[2].p_puzzle, 3);
+  assert.notEqual(requests[2].p_receipt, requests[0].p_receipt);
+});
 
 test("practice supports keyboard selection, ignores authors and duplicates, and opens a spoiler-free score", async t => {
   const { win, get, enter, type, save } = game(t, { practice: true });
