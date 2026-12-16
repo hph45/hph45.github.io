@@ -46,8 +46,8 @@
   <link rel="icon" type="image/jpeg" href="/zebra%20white.jpeg">
   <link rel="stylesheet" href="/styles.css?v=20261215.1">
   <link rel="stylesheet" href="/assets/page-motion.css">
-  <link rel="stylesheet" href="./styles.css?v=20261216.1">
-  <script type="module" src="./app.js?v=20261216.1"></script>
+  <link rel="stylesheet" href="./styles.css?v=20261216.2">
+  <script type="module" src="./app.js?v=20261216.2"></script>
 </head>
 <body>
   <header class="site-header">
@@ -99,14 +99,7 @@
     <section id="result" aria-labelledby="verdict" data-nosnippet hidden>
       <div class="result-book">
         <h2 id="verdict" class="label" tabindex="-1"></h2>
-        <a id="result-link" class="book-link" target="_blank" rel="sponsored noopener">
-          <img class="cover" alt="">
-          <span><strong id="answer"></strong> <span id="author"></span>
-            <span class="shop">Buy on Amazon ↗</span>
-          </span>
-        </a>
-        <a id="read-free" target="_blank" rel="noopener">Read free on Project Gutenberg</a>
-        <small class="disclosure">As an Amazon Associate I earn from qualifying purchases.</small>
+        <p><a id="result-link" class="book-link" target="_blank" rel="sponsored noopener"><img class="cover" alt=""><strong id="answer"></strong></a> <span id="author"></span></p>
       </div>
       <button id="show-score" class="primary" aria-haspopup="dialog">View &amp; share score</button>
     </section>
@@ -133,20 +126,16 @@
     <form method="dialog"><button aria-label="Close">×</button></form>
     <span class="label" id="round"></span>
     <h2 id="headline" tabindex="-1" autofocus></h2>
-    <div id="solution" data-nosnippet>
+    <p id="solution"><span data-nosnippet>
       <a id="solution-link" class="book-link" target="_blank" rel="sponsored noopener">
         <img class="cover" alt="">
-        <span>
-          <strong id="solution-title"></strong>
-          <span id="solution-author"></span>
-          <small id="solution-details"></small>
-          <span class="shop">Buy on Amazon ↗</span>
-        </span>
-      </a>
-      <small class="disclosure">As an Amazon Associate I earn from qualifying purchases.</small>
-    </div>
+        <strong id="solution-title"></strong>
+      </a><br>
+      <span id="solution-author"></span>
+      <small id="solution-details"></small>
+    </span></p>
     <div id="score-grid" aria-hidden="true"></div>
-    <p id="invitation">Send your score to friends without revealing the book.</p>
+    <p id="invitation">Send your score to friends and see how they do. The answer stays a secret.</p>
     <button id="share" class="primary"><svg class="icon-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#share"/></svg> Share with friends</button>
     <p id="shared" role="status"></p>
     <textarea id="copy" aria-label="Copy your result" readonly hidden></textarea>
@@ -174,6 +163,7 @@
       <button class="primary" id="play" autofocus>Play Zook <svg class="icon-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#arrow-right"/></svg></button>
     </form>
     <details><summary>Book sources</summary>
+      <p class="note" id="free-edition" hidden><a id="read-free" target="_blank" rel="noopener">Read the book free on Project Gutenberg</a></p>
       <p class="note">Quotes come from <a href="https://www.gutenberg.org/">Project Gutenberg</a>. Page counts vary by edition. We look up additional titles in <a href="https://openlibrary.org/">Open Library</a>.</p>
       <p class="note">Our <a href="./catalog.js?v=20261216.1">guess catalog</a> and daily book data adapt <a href="https://github.com/zygmuntz/goodbooks-10k">Goodbooks-10k by Zygmunt Zając</a> and <a href="https://github.com/malcolmosh/goodbooks-10k-extended">malcolmosh’s extension</a>, with author data from <a href="https://www.wikidata.org/">Wikidata</a> and our own additions and corrections. The book data is licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p>
     </details>

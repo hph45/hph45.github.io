@@ -94,6 +94,7 @@ export function start(win) {
     for (const id of ["result-link", "solution-link"]) {
       const link = get(id);
       link.href = amazonLink(answer);
+      link.setAttribute("aria-label", answer.title + " on Amazon (affiliate link, opens in a new tab)");
       const cover = link.querySelector("img");
       cover.hidden = false;
       cover.onerror = () => { cover.hidden = true; };
@@ -119,6 +120,7 @@ export function start(win) {
     get("guesses").replaceChildren(...Array.from({length: limit}, (_, i) =>
       row(i, animate && i === guesses.length - 1)));
     get("result").hidden = !finished;
+    get("free-edition").hidden = !finished;
     if (finished) {
       get("verdict").textContent = state === "won"
         ? `Solved in ${guesses.length} ${guesses.length === 1 ? "guess" : "guesses"}!`

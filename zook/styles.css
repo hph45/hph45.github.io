@@ -89,44 +89,31 @@ blockquote {
 #suggestions small, .byline { color: var(--dim); font-size: .88rem; }
 #message, #shared { font: .9rem/1.5 var(--sans); color: #823319; }
 #message:not(:empty) { margin-top: 9px; }
-#result { flex-wrap: wrap; gap: 12px; padding: 17px 20px; background: var(--paper); border-block: 1px solid; }
-.result-book { flex: 1 1 300px; }
+#result { flex-wrap: wrap; justify-content: space-between; gap: 12px; padding: 17px 20px; background: var(--paper); border-block: 1px solid; }
+.result-book { flex: 1 1 280px; position: relative; padding-left: 72px; min-height: 82px; align-content: center; }
 #verdict { outline: none; }
-#result-link { margin: 10px 0 6px; }
-#result-link .cover { max-width: 70px; max-height: 98px; }
-#answer { display: block; margin-bottom: 3px; font-size: 1.4rem; }
-#author { color: var(--muted); }
-#read-free { font: .8rem var(--sans); color: var(--dim); }
+#result p { margin-top: 6px; }
+#result-link .cover { position: absolute; top: 50%; left: 0; transform: translateY(-50%); max-width: 58px; max-height: 82px; }
+#answer { font-size: 1.4rem; }
+#author { display: inline-block; color: var(--muted); }
 #show-score { padding-inline: 16px; height: 46px; font-size: 1.04rem; }
 #finish { text-align: center; }
-#finish h2 { margin-top: 6px; font-size: clamp(1.85rem, 8vw, 2.45rem); line-height: 1.05; outline: none; }
-#solution { margin-top: 18px; padding-block: 15px 10px; border-block: 1px solid var(--line-soft); }
-.book-link {
-  display: flex;
-  align-items: center;
-  gap: clamp(14px, 4vw, 22px);
-  text-align: left;
-  text-decoration: none;
-  line-height: 1.18;
-}
-.book-link > span { min-width: 0; overflow-wrap: anywhere; }
+#finish h2 { margin-top: 12px; font-size: clamp(1.85rem, 8vw, 2.45rem); line-height: 1.05; outline: none; }
+#solution { line-height: 1.2; }
+#solution-link { display: inline-block; text-decoration: none; text-wrap: balance; }
+#solution-title { font-size: 1.28rem; font-style: italic; }
+.book-link:hover strong, .book-link:focus-visible strong { text-decoration: underline; }
 .cover {
-  max-width: 31%;
-  max-height: clamp(108px, 19dvh, 152px);
+  display: block;
   width: auto;
   height: auto;
   border-radius: 2px 4px 4px 2px;
   box-shadow: 0 1px 3px #0002, 0 6px 10px -4px #0004;
 }
-.shop { display: block; margin-top: 12px; font: 600 .84rem/1.35 var(--sans); text-decoration: underline; }
-.book-link:hover .shop { color: var(--green); }
-.disclosure { display: block; margin-top: 8px; color: var(--dim); font: .74rem/1.4 var(--sans); text-wrap: balance; }
-#solution .disclosure { margin-top: 14px; }
-#solution-title { display: block; font-size: 1.4rem; letter-spacing: -.02em; text-wrap: balance; }
-#solution-author { display: block; margin-top: 4px; }
+#solution .cover { margin: 0 auto 12px; max-width: 168px; max-height: min(17dvh, 144px); }
 #solution-author, #invitation { color: var(--muted); }
-#score-grid { display: grid; grid-template-columns: repeat(5, 1fr); width: 145px; gap: 4px; margin: 16px auto; }
-#score-grid span { height: clamp(11px, 2.1dvh, 18px); border-radius: 3px; }
+#score-grid { display: grid; grid-template-columns: repeat(5, 1fr); width: 168px; gap: 4px; margin: 20px auto; }
+#score-grid span { height: 20px; border-radius: 3px; }
 #solution-details { display: block; color: var(--dim); margin-top: 8px; font: .84rem var(--sans); }
 #invitation { text-wrap: balance; }
 #share { width: 100%; padding-inline: 10px; height: 48px; gap: 10px; margin-top: 20px; }
@@ -283,10 +270,9 @@ dialog h3 { margin-bottom: 8px; }
 @media (max-height: 720px) {
   #finish { padding: 16px; max-height: 94dvh; }
   #finish form { top: 4px; right: 4px; }
-  #solution { margin-top: 10px; padding-block: 10px 8px; }
-  #solution .disclosure, #share { margin-top: 10px; }
+  #finish h2, #solution, #share { margin-top: 10px; }
   #solution-title { font-size: 1.15rem; }
-  #solution .cover { max-height: 110px; }
+  #solution .cover { max-height: 15dvh; margin-bottom: 8px; }
   #score-grid { gap: 3px; margin: 10px auto; }
   #score-grid span { height: 11px; }
   #invitation { margin-top: 10px; font-size: .97rem; line-height: 1.2; }

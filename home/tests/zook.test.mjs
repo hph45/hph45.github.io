@@ -226,6 +226,7 @@ test("daily finishes submit a minimal result without credentials, with no backfi
   round.enter("Dracula");
   assert.equal(calls.length, 0);
   assert.equal(round.win.document.querySelector(".cover[src]"), null);
+  assert.equal(round.get("free-edition").hidden, true);
   round.enter("The Great Gatsby");
   await settle();
   const { url, options } = calls[0];
@@ -236,12 +237,19 @@ test("daily finishes submit a minimal result without credentials, with no backfi
   const body = JSON.parse(options.body);
   assert.match(body.p_receipt, /^[\da-f-]{36}$/);
   assert.deepEqual(body, { p_puzzle: 2, p_guesses: 2, p_won: true, p_receipt: body.p_receipt });
-  for (const id of ["solution-link", "result-link"]) {
-    const link = round.get(id);
+  for (const [container, title, author] of [["solution", "solution-title", "solution-author"], ["result", "answer", "author"]]) {
+    const section = round.get(container);
+    const link = section.querySelector("img.cover").closest("a");
+    assert.equal(round.get(title).closest("a"), link);
+    assert.equal(round.get(author).closest("a"), null);
+    assert.equal(link.textContent.trim(), "The Great Gatsby");
+    assert.doesNotMatch(section.textContent, /Amazon|qualifying purchases|Project Gutenberg/);
     assert.equal(link.href, "https://www.amazon.com/dp/059320106X?tag=zebrabookclub-20");
     assert.ok(link.relList.contains("sponsored") && link.relList.contains("noopener"));
     assert.match(link.querySelector("img").src, /zook-covers\/9780593201060.jpg$/);
   }
+  assert.equal(round.get("free-edition").hidden, false);
+  assert.ok(round.get("read-free").closest("#rules details"));
   game(t, { ...opts, saved: round.save() });
   game(t, { ...opts, practice: true }).enter(practiceBook.title);
   game(t, { ...opts, live: false }).enter("The Great Gatsby");
