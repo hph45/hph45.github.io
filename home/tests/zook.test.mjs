@@ -201,13 +201,18 @@ test("external title lookup enriches a book from its linked author, scores one g
     Date, AbortSignal, setTimeout: resolve => resolve(),
     async fetch(url) {
       urls.push(new URL(url));
-      if (url.includes("/search.json")) return reply({docs: [external, external, {...external, title:"Frankenstein"}]});
+      if (url.includes("/search.json")) return reply({docs: [
+        { ...external, key: "/works/OL123W", edition_count: 50, number_of_pages_median: null },
+        { ...external, key: "/works/OL124W", edition_count: 20, subject: [] },
+        external, external, {...external, title:"Frankenstein"}
+      ]});
       if (url.includes("/authors/OL79034A")) return reply({remote_ids: {wikidata: "Q7934"}});
       return reply({ entities: { Q7934: { claims: { P21: claim("Q6581097"), P27: claim("Q30") } } } });
     }
   });
   const options = await library.find("The Painted Library");
   assert.equal(options.length, 1);
+  assert.equal(options[0].id, "OL893414W");
   const guess = await library.complete(options[0]);
   assert.equal(urls[0].searchParams.get("title"), "The Painted Library");
   assert.equal(urls[0].searchParams.has("author"), false);
@@ -235,17 +240,22 @@ test("the expanded guess catalog has five clues, stable IDs and exact title look
     assert.ok(Number.isInteger(book.year) && book.year > 0, book.title);
     assert.ok(compare(book, practiceBook).every(cell => cell.state !== "unknown"), book.title);
   }
-  for (const title of ["Project Hail Mary", "Dune", "The Hobbit", "Circe", "Normal People", "Fourth Wing", "1984"]) {
+  for (const title of ["Project Hail Mary", "Dune", "The Hobbit", "Circe", "Normal People", "Fourth Wing", "1984",
+    "The Dog Stars", "Six of Crows", "Fahrenheit 451", "Letters to a Young Poet", "The Myth of Sisyphus"]) {
     assert.equal(search(title)[0].title, title);
   }
   assert.equal(exactTitle("Dune Messiah").author, "Frank Herbert");
+  assert.equal(exactTitle("Sapiens").title, "Sapiens: A Brief History of Humankind");
+  assert.equal(exactTitle("Hobbit"), exactTitle("The Hobbit"));
+  assert.equal(exactTitle("The Death of Ivan Ilych"), exactTitle("The Death of Ivan Ilyich"));
+  assert.equal(exactTitle("Harry Potter"), undefined);
 });
 
 test("The Little Prince is instantly playable offline under the original and translated titles", t => {
   const { win, get, enter, type, save } = game(t);
   let requests = 0;
   win.fetch = async () => { requests++; throw new Error("offline"); };
-  for (const title of ["the little prin", "the little prince", "Little Prince", "Le Petit Prince", "El Principito", "小王子"]) {
+  for (const title of ["little pri", "the little prin", "the little prince", "Little Prince", "Le Petit Prince", "El Principito", "小王子"]) {
     type(title);
     assert.equal(get("suggestions").firstElementChild.textContent, "The Little Prince");
   }
@@ -274,6 +284,16 @@ test("incomplete external guesses no longer cost a turn, but old saves remain re
   assert.equal(first.get("count").textContent, "0 / 6");
   assert.match(first.get("message").textContent, /guess wasn’t used/);
   assert.equal(first.save(), null);
+  const unknown = game(t);
+  // Simulate the interval between the work and author lookups.
+  let now = Date.now();
+  unknown.win.Date = class extends Date { static now() { return now; } };
+  unknown.win.fetch = async url => reply(url.includes("search.json") ? {docs: [external]} : {});
+  unknown.enter(external.title);
+  now += 1100;
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(unknown.get("count").textContent, "0 / 6");
+  assert.match(unknown.get("message").textContent, /five clues/);
   const old = {id:"OL893414W", title: external.title, author:"Example Author", year:1965, genre:"Sci-fi"};
   assert.deepEqual(resume([old], practiceBook), [old]);
   assert.equal(compare(old, practiceBook).filter(c => c.state === "unknown").length, 3);

@@ -1,5 +1,5 @@
-import { createLibrary } from "./library.js?v=20261215.6";
-import { alreadyGuessed, byId, compare, exactTitle, guessBook, limit, nextReset, normalize, outcome, practiceBook, puzzle, remaining, resume, search, shareText, stats } from "./game.js?v=20261215.6";
+import { createLibrary } from "./library.js?v=20261215.7";
+import { alreadyGuessed, byId, compare, exactTitle, guessBook, limit, nextReset, normalize, outcome, practiceBook, puzzle, remaining, resume, search, shareText, stats } from "./game.js?v=20261215.7";
 
 const storageKey = "zook:v1";
 
@@ -188,7 +188,7 @@ export function start(win) {
         const exact = found.find(book => normalize(book.title) === normalize(query));
         if (exact && active === -1) display([exact, ...local, ...found.filter(b => b !== exact)]);
         else display([...local, ...found]);
-        message(results.length ? "" : "No matching title found. Check the spelling or try another title.");
+        message(results.length ? "" : "No playable title found. Check the spelling or try another book.");
       } catch {
         if (token === revision && !local.length) message("Book search is unavailable. Try again in a moment.");
       }
@@ -295,7 +295,7 @@ export function start(win) {
         if (!book) {
           const options = [...search(query), ...found];
           display(options);
-          return message(options.length ? "Choose a title from the list." : "No matching title found. Please check the spelling.");
+          return message(options.length ? "Choose a title from the list." : "No playable title found. Your guess wasn’t used.");
         }
       }
       if (alreadyGuessed(guesses, book)) return message("You’ve already guessed that book.");
@@ -304,7 +304,7 @@ export function start(win) {
         book = await library.complete(book);
         if (token !== attempt) return;
         if (!book.genre || !book.pages || !book.year || !book.gender || !book.nationality) {
-          return message("We couldn’t verify all five clues for this book. Try another title. Your guess wasn’t used.");
+          return message("We couldn’t verify all five clues. Your guess wasn’t used.");
         }
       }
     } catch {

@@ -1,5 +1,5 @@
-import { books } from "./books.js?v=20261215.5";
-import { catalog } from "./catalog.js?v=20261215.6";
+import { books } from "./books.js?v=20261215.7";
+import { catalog } from "./catalog.js?v=20261215.7";
 
 export const limit = 6;
 export const byId = new Map([...books, ...catalog].map(book => [book.id, book]));
@@ -40,14 +40,21 @@ export function normalize(text) {
 // Keep searchable guesses separate from the daily rotation. Index every
 // translation under the same work so an alias cannot cost a second turn.
 const titles = new Map();
+const shortTitles = new Map();
 const library = Array.from(byId.values(), book => {
   const title = normalize(book.title);
   const aliases = (Array.isArray(book.aliases) ? book.aliases : [book.aliases]).filter(Boolean).map(normalize);
   const names = [title, ...aliases];
   titles.set(title, book);
   for (const name of aliases) if (!titles.has(name)) titles.set(name, book);
-  return { book, names, prefixes: names.map(n => n.replace(/^(the|a|an) /, "")) };
+  const prefixes = names.map(n => n.replace(/^(the|a|an) /, ""));
+  // Dropping the leading article is safe only if one work has that title.
+  for (const name of new Set(prefixes)) {
+    if (name.length >= 3 && !names.includes(name)) shortTitles.set(name, shortTitles.has(name) ? null : book);
+  }
+  return { book, names, prefixes };
 });
+for (const [name, book] of shortTitles) if (book && !titles.has(name)) titles.set(name, book);
 
 export function exactTitle(text) {
   return titles.get(normalize(text));
@@ -57,17 +64,19 @@ export function search(text, limit = 8) {
   const query = normalize(text);
   if (!query) return [];
   const exact = titles.get(query);
-  const leading = [], alternate = [], contains = [], partial = [];
+  const translations = [], leading = [], alternate = [], stripped = [], contains = [], partial = [];
   const words = query.split(" ");
   for (const { book, names, prefixes } of library) {
     if (book === exact) continue;
-    if (names[0].startsWith(query)) leading.push(book);
-    else if (names.some(n => n.startsWith(query)) || prefixes.some(n => n.startsWith(query))) alternate.push(book);
+    if (names.includes(query)) translations.push(book);
+    else if (names[0].startsWith(query)) leading.push(book);
+    else if (names.some(n => n.startsWith(query))) alternate.push(book);
+    else if (prefixes.some(n => n.startsWith(query))) stripped.push(book);
     else if (names.some(n => n.includes(query))) contains.push(book);
     else if (words.length > 1 && names.some(n => words.every(word => n.includes(word)))) partial.push(book);
     if (leading.length >= limit) break;
   }
-  return [...(exact ? [exact] : []), ...leading, ...alternate, ...contains, ...partial].slice(0, limit);
+  return [...(exact ? [exact] : []), ...translations, ...leading, ...alternate, ...stripped, ...contains, ...partial].slice(0, limit);
 }
 
 const feedback = {

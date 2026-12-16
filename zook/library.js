@@ -1,7 +1,11 @@
-import { byId, exactTitle, normalize } from "./game.js?v=20261215.6";
+import { byId, exactTitle, normalize } from "./game.js?v=20261215.7";
 
 const fields = "key,title,author_key,author_name,first_publish_year,number_of_pages_median,subject,edition_count,editions,editions.title";
-const localAuthors = new Map(Array.from(byId.values(), book => [normalize(book.author), book]));
+const localAuthors = new Map();
+for (const book of byId.values()) {
+  const key = normalize(book.author);
+  if (!localAuthors.has(key)) localAuthors.set(key, book);
+}
 const genres = [
   ["Sci-fi", /science fiction|sci fi|space opera|cyberpunk|dystopia/],
   ["Fantasy", /fantasy|fairy tales|magic realism/],
@@ -23,6 +27,14 @@ const genres = [
   ["History", /^history$/],
   ["Comics", /graphic novel|comic books/],
   ["Self-help", /self help/],
+  ["Essays", /\bessays\b/],
+  ["Drama", /^(drama|plays)$/],
+  ["Science", /^science$/],
+  ["Business", /^business$/],
+  ["Psychology", /^psychology$/],
+  ["Travel", /^travel$/],
+  ["Religion", /^religion$/],
+  ["Manga", /^manga$/],
   ["Nonfiction", /non ?fiction/]
 ];
 
@@ -39,19 +51,19 @@ export function mainGenre(subjects) {
 function catalogBook(doc, query) {
   const id = doc.key?.match(/^\/works\/(OL\d+W)$/)?.[1];
   const edition = doc.editions?.docs?.[0]?.title?.trim();
-  const title = edition && normalize(edition).includes(query) ? edition : doc.title?.trim();
-  if (!id || !title || title.length > 240 || byId.has(id) || exactTitle(title) || exactTitle(doc.title || "")) return null;
-  const author = doc.author_name?.[0] || "";
+  const work = doc.title?.trim() || "";
+  const title = normalize(work) !== query && edition && normalize(edition).includes(query) ? edition : work;
+  if (!id || !title || title.length > 240 || byId.has(id) || exactTitle(title) || exactTitle(work)) return null;
+  const author = doc.author_name?.[0]?.trim();
+  const authorKey = doc.author_key?.length === 1 ? doc.author_key[0] : null;
   const year = doc.first_publish_year;
   const pages = doc.number_of_pages_median;
-  return {
-    id, title, author,
-    authorKey: doc.author_key?.length === 1 ? doc.author_key[0] : null,
-    year: Number.isInteger(year) && year > 0 ? year : null,
-    pages: Number.isInteger(pages) && pages > 0 ? pages : null,
-    genre: mainGenre(doc.subject),
-    nationality: null, gender: null
-  };
+  const genre = mainGenre(doc.subject);
+  // Skip unusable editions before de-duplicating so they never hide a playable work.
+  if (!author || author.length > 240 || !genre || !Number.isInteger(year) || year <= 0
+    || !Number.isInteger(pages) || pages <= 0) return null;
+  if (!localAuthors.has(normalize(author)) && !/^OL\d+A$/.test(authorKey)) return null;
+  return { id, title, author, authorKey, year, pages, genre, nationality: null, gender: null };
 }
 
 function values(claims, property) {
@@ -97,7 +109,7 @@ export function createLibrary(win) {
     const query = normalize(text);
     if (!query) return [];
     const url = "https://openlibrary.org/search.json?title=" + encodeURIComponent(text.trim())
-      + "&fields=" + fields + "&lang=en&limit=8";
+      + "&fields=" + fields + "&lang=en&limit=20";
     const data = await read(url);
     const found = [];
     // Prefer widely published works over adaptations with the same title.
@@ -108,7 +120,7 @@ export function createLibrary(win) {
       if (found.some(item => item.id === book.id || normalize(item.title) === title)) continue;
       found.push(book);
     }
-    return found.sort((a, b) => Number(normalize(b.title) === query) - Number(normalize(a.title) === query));
+    return found.sort((a, b) => Number(normalize(b.title) === query) - Number(normalize(a.title) === query)).slice(0, 8);
   }
 
   async function complete(book) {
