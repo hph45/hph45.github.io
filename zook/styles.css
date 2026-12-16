@@ -146,7 +146,18 @@ blockquote {
 .match { color: white; background: var(--green); }
 .close { background: #f5d46d; color: #352707; }
 .miss { background: #e8e7e2; }
-.countdown { margin-top: 12px; text-align: right; color: var(--dim); font-size: .92rem; }
+.game-footer {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap-reverse;
+  gap: 12px 24px;
+  margin-top: 12px;
+  color: var(--dim);
+  font-size: .92rem;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+.countdown { margin-left: auto; white-space: nowrap; }
 #timer { font: 500 .83rem var(--sans); font-variant-numeric: tabular-nums; color: var(--text); margin-left: 4px; }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes deal { from { opacity: 0; transform: translateY(6px); } }
@@ -168,6 +179,7 @@ dialog:not(#rules) form, .dismiss { position: absolute; top: 12px; right: 12px; 
 dialog h2 { font-size: 2rem; letter-spacing: -.04em; }
 dialog p, .totals { margin-top: 16px; }
 #rules { width: min(456px, 94%); }
+#instructions { padding-right: 36px; font-size: clamp(1.5rem, 8vw, 2rem); line-height: 1.1; }
 #rules p { margin-top: 12px; }
 #rules dl { margin: 14px 0; }
 #rules dt { margin-top: 10px; font-weight: bold; }

@@ -3,16 +3,50 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Zook | Daily Book Guessing Game · Zebra Book Club</title>
-  <meta name="description" content="One quote, six guesses. Play Zook, Zebra Book Club’s daily book puzzle, and follow five clues to find the title.">
+  <title>Zook – Daily Book Guessing Game | Zebra Book Club</title>
+  <meta name="description" content="Play Zook, the free daily book guessing game from Zebra Book Club. Name the book from one quote in six guesses, then share your score without spoilers.">
   <link rel="canonical" href="https://zebrabookclub.com/zook/">
-  <meta property="og:title" content="Zook · Zebra Book Club">
-  <meta property="og:description" content="Can you name the book from a single quote? A new puzzle every day.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Zebra Book Club">
+  <meta property="og:title" content="Zook – Daily Book Guessing Game">
+  <meta property="og:description" content="One quote. Six guesses. Can you name today’s book?">
   <meta property="og:url" content="https://zebrabookclub.com/zook/">
+  <meta property="og:image" content="https://zebrabookclub.com/assets/zook-share.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Zook, the daily book guessing game from Zebra Book Club, above five colored clue tiles.">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "WebPage",
+      "@id": "https://zebrabookclub.com/zook/#page",
+      "url": "https://zebrabookclub.com/zook/",
+      "name": "Zook – Daily Book Guessing Game",
+      "isPartOf": { "@id": "https://zebrabookclub.com/#website" },
+      "mainEntity": {
+        "@type": "Game",
+        "@id": "https://zebrabookclub.com/zook/#game",
+        "name": "Zook",
+        "url": "https://zebrabookclub.com/zook/",
+        "description": "A free daily book guessing game. Identify the book from a quote in six guesses, using clues about its publication date, genre, length, and the author’s nationality and gender.",
+        "image": "https://zebrabookclub.com/assets/zook-share.png",
+        "inLanguage": "en",
+        "isAccessibleForFree": true,
+        "numberOfPlayers": { "@type": "QuantitativeValue", "value": 1 },
+        "publisher": {
+          "@type": "Organization",
+          "@id": "https://zebrabookclub.com/#organization",
+          "name": "Zebra Book Club",
+          "url": "https://zebrabookclub.com/"
+        }
+      }
+    }
+  </script>
   <link rel="icon" type="image/jpeg" href="/zebra%20white.jpeg">
   <link rel="stylesheet" href="/styles.css?v=20261215.1">
   <link rel="stylesheet" href="/assets/page-motion.css">
-  <link rel="stylesheet" href="./styles.css?v=20261215.4">
+  <link rel="stylesheet" href="./styles.css?v=20261215.8">
   <script type="module" src="./app.js?v=20261215.7"></script>
 </head>
 <body>
@@ -44,8 +78,8 @@
       </button>
     </div>
 
-    <section class="clue" aria-label="Book quote">
-      <blockquote id="quote" data-nosnippet></blockquote>
+    <section class="clue" aria-label="Book quote" data-nosnippet>
+      <blockquote id="quote"></blockquote>
       <noscript>Turn on JavaScript to play Zook.</noscript>
     </section>
 
@@ -62,7 +96,7 @@
       <button type="submit" class="primary">Guess <svg class="icon-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#arrow-right"/></svg></button>
     </form>
     <p id="message" role="status"></p>
-    <section id="result" aria-labelledby="verdict" hidden>
+    <section id="result" aria-labelledby="verdict" data-nosnippet hidden>
       <div>
         <h2 id="verdict" class="label" tabindex="-1"></h2>
         <p><a id="answer" target="_blank" rel="noopener"></a> <span id="author"></span></p>
@@ -70,7 +104,7 @@
       <button id="show-score" class="primary" aria-haspopup="dialog">View &amp; share score</button>
     </section>
 
-    <section class="board" aria-label="Your guesses">
+    <section class="board" aria-label="Your guesses" data-nosnippet>
       <div class="columns" aria-hidden="true">
         <span>Book <small id="count"></small></span>
         <span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v5m10-5v5M3 11h18"/></svg><b>Publication<br>date</b></span>
@@ -82,14 +116,17 @@
       <ol id="guesses" role="list"></ol>
       <p class="visually-hidden" role="status" id="feedback"></p>
     </section>
-    <p class="countdown" hidden>Next Zook <span role="timer" id="timer"></span></p>
+    <footer class="game-footer">
+      <p>Zook is a free daily book guessing game from Zebra Book Club.</p>
+      <div class="countdown" data-nosnippet hidden>Next Zook <span role="timer" id="timer"></span></div>
+    </footer>
   </main>
 
   <dialog id="finish" aria-labelledby="headline" aria-describedby="solution invitation">
     <form method="dialog"><button aria-label="Close">×</button></form>
     <span class="label" id="round"></span>
     <h2 id="headline"></h2>
-    <p id="solution"><strong id="solution-title"></strong><br><span id="solution-author"></span><small id="solution-details"></small></p>
+    <p id="solution"><span data-nosnippet><strong id="solution-title"></strong><br><span id="solution-author"></span><small id="solution-details"></small></span></p>
     <div id="score-grid" aria-hidden="true"></div>
     <p id="invitation">Send your score to friends and see how they do. The answer stays a secret.</p>
     <button id="share" class="primary" autofocus><svg class="icon-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#share"/></svg> Share with friends</button>
@@ -100,7 +137,7 @@
   <dialog id="rules" aria-labelledby="instructions">
     <form method="dialog">
       <button class="dismiss" aria-label="Close">×</button>
-      <h2 id="instructions">How to play</h2>
+      <h2 id="instructions">How to play Zook</h2>
       <p>Find the book behind the quote in six guesses. Enter a title and tap <strong>Guess</strong>.</p>
       <div class="guide">
         <span><b class="match">✓</b>Correct</span>

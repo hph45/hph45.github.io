@@ -21,6 +21,39 @@ test("Zook is reachable through both homepage menus and included in the public b
   assert.doesNotMatch(html, /zook-reader|href="\?practice"|title or author|Later or longer/i);
 });
 
+test("Zook has one crawlable daily URL, a spoiler-free description and a matching share card without JS", async t => {
+  const win = new Window();
+  t.after(() => win.happyDOM.close());
+  const parse = markup => new win.DOMParser().parseFromString(markup, "text/html");
+  const schema = doc => JSON.parse(doc.querySelector('script[type="application/ld+json"]').textContent);
+  const page = parse(html);
+  const url = "https://zebrabookclub.com/zook/";
+  assert.equal(page.querySelector('link[rel="canonical"]').getAttribute("href"), url);
+  assert.equal(page.querySelector('meta[property="og:url"]').content, url);
+  assert.match(page.title, /^Zook\b.*book guessing game.*Zebra Book Club/i);
+  assert.match(page.querySelector('meta[name="description"]').content, /Zook.*quote.*six guesses/i);
+  assert.match(page.querySelector("main").textContent, /Zook.*daily book guessing game.*Zebra Book Club/);
+  assert.doesNotMatch(html, /noindex/i);
+  for (const id of ["quote", "answer", "guesses", "solution-title", "timer"]) {
+    assert.ok(page.getElementById(id).closest("section[data-nosnippet], div[data-nosnippet], span[data-nosnippet]"), id);
+  }
+  const home = schema(parse(await read("index.html")))["@graph"];
+  const site = home.find(node => node["@type"] === "WebSite");
+  const gamePage = schema(page);
+  const game = gamePage.mainEntity;
+  assert.equal(site.hasPart["@id"], gamePage["@id"]);
+  assert.equal(gamePage.isPartOf["@id"], site["@id"]);
+  assert.equal(game.publisher["@id"], site.publisher["@id"]);
+  assert.equal(game.name, "Zook");
+  assert.equal(game.url, url);
+  assert.equal(game.image, page.querySelector('meta[property="og:image"]').content);
+  assert.equal(game.image, "https://zebrabookclub.com/assets/zook-share.png");
+  const image = await readFile(new URL("../../assets/zook-share.png", import.meta.url));
+  assert.deepEqual([image.readUInt32BE(16), image.readUInt32BE(20)], [1200, 630]);
+  assert.match(parse(await read("press/index.html")).querySelector('a[href="/zook/"]').textContent, /Zook.*game/);
+  assert.deepEqual((await read("sitemap.xml")).match(/<loc>[^<]*\/zook[^<]*<\/loc>/g), ["<loc>" + url + "</loc>"]);
+});
+
 test("daily and practice books have unique titles, a quote, five clues and a print edition", () => {
   assert.equal(new Set(books.map(b => normalize(b.title))).size, books.length);
   assert.equal(byId.size, books.length + catalog.length);

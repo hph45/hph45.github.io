@@ -1,7 +1,17 @@
 # Discovery maintenance
 
-Prepared November 22, 2026. Website changes are local and unpublished. No outreach,
-search-engine submissions, or scheduled assistant runs have been made.
+## Zook search status
+
+On December 15, 2026, Google Search Console reported that `https://zebrabookclub.com/zook/`
+was unknown to Google. The live URL test passed, and Google accepted a request to
+index that public URL. Google also processed the site's sitemap and discovered
+10 URLs. Indexing and search position are still unconfirmed.
+
+After deploying the SEO edits, check the last crawl and Google's selected canonical
+in [URL Inspection](https://search.google.com/search-console?resource_id=sc-domain%3Azebrabookclub.com).
+Track impressions and clicks for `zook`, `zook game`, and `zook book game` separately.
+Avoid resubmitting a pending request. [Google's recrawl guidance](https://developers.google.com/search/docs/crawling-indexing/ask-google-to-recrawl)
+explains how to monitor it.
 
 ## Refresh the community figures
 
@@ -60,13 +70,13 @@ and [Perplexity's crawler documentation](https://docs.perplexity.ai/docs/resourc
    matchmaking welcome page and check the three figures in page source. A
    signed-in browser opening the URL returns to matchmaking. Check the public
    screenshot in the press pack as well.
-2. Verify the `zebrabookclub.com` property in Google Search Console and Bing
-   Webmaster Tools using the owner's existing account. No verification token
-   has been supplied or added to this repository.
-3. Submit `https://zebrabookclub.com/sitemap.xml` in each service. Inspect `/`,
-   `/matchmaking/`, `/about/`, and `/community-stats/` with their live fetch tools.
+2. Use the verified Google Search Console property. Check verification in Bing
+   Webmaster Tools using the owner's existing account.
+3. Check `https://zebrabookclub.com/sitemap.xml` in each service and submit it
+   if missing. Inspect `/`,
+   `/zook/`, `/matchmaking/`, `/about/`, and `/community-stats/` with their live fetch tools.
    Confirm that the matchmaking description and dated community figures are visible on their respective pages,
-   then request indexing. Record the fetch date and indexed canonical URL.
+   then request indexing for any new pages that aren't already queued. Record the fetch date and indexed canonical URL.
 4. Keep `lastmod` tied to real content edits. The statistics refresh script
    updates dates only for pages whose content changes; hourly builds do not
    advance dates. Manually update the relevant date for other content edits.
