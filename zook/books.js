@@ -3,7 +3,7 @@
 // author nationality, author gender, excerpt, optional search aliases.
 // Append new puzzles in play order to preserve the daily sequence.
 export const books = [
-  [84, "Frankenstein", "Mary Shelley", 1818, "Sci-fi", 272, "9780451532244", "British", "Woman", "I ought to be thy Adam, but I am rather the fallen angel.", "The Modern Prometheus"],
+  [135, "Les Misérables", "Victor Hugo", 1862, "Historical", 1488, "9780451419439", "French", "Man", "I gave you the candlesticks too, which are of silver like the rest."],
   [64317, "The Great Gatsby", "F. Scott Fitzgerald", 1925, "Literary", 224, "9780593201060", "American", "Man", "I was within and without, simultaneously enchanted and repelled by the inexhaustible variety of life."],
   [11, "Alice’s Adventures in Wonderland", "Lewis Carroll", 1865, "Fantasy", 176, "9780141321073", "British", "Man", "we’re all mad here. I’m mad. You’re mad.", "Alice in Wonderland"],
   [768, "Wuthering Heights", "Emily Brontë", 1847, "Gothic", 352, "9780451531797", "British", "Woman", "Whatever our souls are made of, his and mine are the same."],
@@ -60,7 +60,7 @@ export const books = [
   [77, "The House of the Seven Gables", "Nathaniel Hawthorne", 1851, "Gothic", 304, "9780451531629", "American", "Man", "God will give him blood to drink!"],
   [829, "Gulliver’s Travels", "Jonathan Swift", 1726, "Satire", 352, "9780141366302", "Irish", "Man", "Undoubtedly philosophers are in the right, when they tell us that nothing is great or little otherwise than by comparison."],
   [145, "Middlemarch", "George Eliot", 1871, "Literary", 848, "9780679783312", "British", "Woman", "If we had a keen vision and feeling of all ordinary human life, it would be like hearing the grass grow."],
-  [135, "Les Misérables", "Victor Hugo", 1862, "Historical", 1488, "9780451419439", "French", "Man", "I gave you the candlesticks too, which are of silver like the rest."],
+  [84, "Frankenstein", "Mary Shelley", 1818, "Sci-fi", 272, "9780451532244", "British", "Woman", "I ought to be thy Adam, but I am rather the fallen angel.", "The Modern Prometheus"],
   [996, "Don Quixote", "Miguel de Cervantes", 1605, "Adventure", 1072, "9780451531810", "Spanish", "Man", "In a village of La Mancha, the name of which I have no desire to call to mind."],
   [4300, "Ulysses", "James Joyce", 1922, "Literary", 816, "9780679722762", "Irish", "Man", "History, Stephen said, is a nightmare from which I am trying to awake."],
   [71865, "Mrs. Dalloway", "Virginia Woolf", 1925, "Literary", 224, "9781681379982", "British", "Woman", "What a lark! What a plunge!"],

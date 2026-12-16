@@ -1,4 +1,4 @@
-import { books } from "./books.js?v=20261215.4";
+import { books } from "./books.js?v=20261215.5";
 
 export const limit = 6;
 export const byId = new Map(books.map(book => [book.id, book]));

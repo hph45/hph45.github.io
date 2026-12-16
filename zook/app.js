@@ -1,5 +1,5 @@
-import { createLibrary } from "./library.js";
-import { alreadyGuessed, byId, compare, guessBook, limit, nextReset, normalize, outcome, practiceBook, puzzle, remaining, resume, search, shareText, stats } from "./game.js?v=20261215.4";
+import { createLibrary } from "./library.js?v=20261215.5";
+import { alreadyGuessed, byId, compare, guessBook, limit, nextReset, normalize, outcome, practiceBook, puzzle, remaining, resume, search, shareText, stats } from "./game.js?v=20261215.5";
 
 const storageKey = "zook:v1";
 

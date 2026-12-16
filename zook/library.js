@@ -1,5 +1,5 @@
-import { books } from "./books.js?v=20261215.4";
-import { normalize } from "./game.js?v=20261215.4";
+import { books } from "./books.js?v=20261215.5";
+import { normalize } from "./game.js?v=20261215.5";
 
 const fields = "key,title,author_key,author_name,first_publish_year,number_of_pages_median,subject";
 const localAuthors = new Map(books.map(book => [normalize(book.author), book]));
