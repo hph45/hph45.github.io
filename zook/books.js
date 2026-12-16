@@ -3,7 +3,7 @@
 // author nationality, author gender, excerpt, optional search aliases.
 // Append new puzzles in play order to preserve the daily sequence.
 export const books = [
-  [84, "Frankenstein", "Mary Shelley", 1818, "Gothic", 272, "9780451532244", "British", "Woman", "I ought to be thy Adam, but I am rather the fallen angel.", "The Modern Prometheus"],
+  [84, "Frankenstein", "Mary Shelley", 1818, "Sci-fi", 272, "9780451532244", "British", "Woman", "I ought to be thy Adam, but I am rather the fallen angel.", "The Modern Prometheus"],
   [64317, "The Great Gatsby", "F. Scott Fitzgerald", 1925, "Literary", 224, "9780593201060", "American", "Man", "I was within and without, simultaneously enchanted and repelled by the inexhaustible variety of life."],
   [11, "Alice’s Adventures in Wonderland", "Lewis Carroll", 1865, "Fantasy", 176, "9780141321073", "British", "Man", "we’re all mad here. I’m mad. You’re mad.", "Alice in Wonderland"],
   [768, "Wuthering Heights", "Emily Brontë", 1847, "Gothic", 352, "9780451531797", "British", "Woman", "Whatever our souls are made of, his and mine are the same."],

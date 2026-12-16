@@ -12,8 +12,8 @@
   <link rel="icon" type="image/jpeg" href="/zebra%20white.jpeg">
   <link rel="stylesheet" href="/styles.css?v=20261215.1">
   <link rel="stylesheet" href="/assets/page-motion.css">
-  <link rel="stylesheet" href="./styles.css?v=20261215.3">
-  <script type="module" src="./app.js?v=20261215.3"></script>
+  <link rel="stylesheet" href="./styles.css?v=20261215.4">
+  <script type="module" src="./app.js?v=20261215.4"></script>
 </head>
 <body>
   <header class="site-header">
@@ -30,10 +30,9 @@
   <main>
     <div class="masthead">
       <h1>Zook</h1>
-      <div class="issue">
-        <span class="label" id="edition">Daily book game</span>
-        <time id="date"></time>
-        <a href="./" id="daily" hidden>Back to daily</a>
+      <div class="issue" id="practice" hidden>
+        <span class="label">Practice</span>
+        <a href="./">Back to daily</a>
       </div>
       <button class="tool" id="help" aria-haspopup="dialog" aria-label="How to play">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4.7 2.47c-1.1.73-1.7 1.09-1.7 2.53m0 3h.01"/></svg>
@@ -45,19 +44,18 @@
       </button>
     </div>
 
-    <section class="clue" aria-labelledby="prompt">
-      <h2 class="label" id="prompt">Guess the book in six tries</h2>
+    <section class="clue" aria-label="Book quote">
       <blockquote id="quote" data-nosnippet></blockquote>
       <noscript>Turn on JavaScript to play Zook.</noscript>
     </section>
 
     <form id="guess" autocomplete="off" hidden>
       <div class="search">
-        <label for="title" class="visually-hidden">Search the Zook library by book title</label>
+        <label for="title" class="visually-hidden">Search by book title</label>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
         <input id="title" type="text" placeholder="Search by book title" role="combobox"
           aria-expanded="false" aria-autocomplete="list" aria-controls="suggestions" aria-describedby="message"
-          spellcheck="false" enterkeyhint="go" autocomplete="off" maxlength="140">
+          spellcheck="false" enterkeyhint="go" autocomplete="off" maxlength="240">
         <button id="clear" type="button" aria-label="Clear search" hidden>×</button>
         <ul role="listbox" aria-label="Books" id="suggestions" hidden></ul>
       </div>
@@ -100,18 +98,29 @@
   </dialog>
 
   <dialog id="rules" aria-labelledby="instructions">
-    <form method="dialog"><button aria-label="Close">×</button></form>
-    <h2 id="instructions">How to play</h2>
-    <p>Read the quote and find its book in six guesses. Search by book title, pick a book and tap <strong>Guess</strong>.</p>
-    <p>Each row shows the book you guessed. Green <strong>✓</strong> means correct, yellow <strong>≈</strong> means close and gray <strong>×</strong> means not close.</p>
-    <dl>
-      <dt>Publication date</dt><dd>The year the work first appeared, including serials. Green means the same 25-year block, like 1800–1824. The blocks on either side are yellow.</dd>
-      <dt>Genre</dt><dd>One main genre per book.</dd>
-      <dt>Length</dt><dd>One print edition per title, in blocks of 20 pages. Up to three blocks away is close. For an answer of 98 pages, 80–99 is green, 150 is yellow and 500 is gray.</dd>
-      <dt>Author nationality &amp; gender</dt><dd>These clues turn green only for a match.</dd>
-    </dl>
-    <p>Even if all five clues match, you need the exact title. Tap the search box to browse all <span id="size"></span> classics in play.</p>
-    <p class="note">Quotes come from Project Gutenberg. The title links to the book when you finish.</p>
+    <form method="dialog">
+      <button class="dismiss" aria-label="Close">×</button>
+      <h2 id="instructions">How to play</h2>
+      <p>Find the book behind the quote in six guesses. Enter a title and tap <strong>Guess</strong>.</p>
+      <div class="guide">
+        <span><b class="match">✓</b>Correct</span>
+        <span><b class="close">≈</b>Close</span>
+        <span><b class="miss">×</b>Not close</span>
+      </div>
+      <dl>
+        <dt>Publication date</dt>
+        <dd>Years fall into 25-year blocks. One block away is close.</dd>
+        <dt>Length</dt>
+        <dd>Books fall into 20-page blocks. Up to three blocks away is close.</dd>
+        <dt>Genre, author nationality and gender</dt>
+        <dd>These must match exactly. Each book has one main genre.</dd>
+      </dl>
+      <p class="note">A ? means a clue is missing. Only the right title wins.</p>
+      <button class="primary" id="play" autofocus>Play Zook <svg class="icon-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#arrow-right"/></svg></button>
+    </form>
+    <details><summary>Book sources</summary>
+      <p class="note">Quotes come from <a href="https://www.gutenberg.org/">Project Gutenberg</a>. Title searches use <a href="https://openlibrary.org/">Open Library</a> and author details may come from <a href="https://www.wikidata.org/">Wikidata</a>. Page counts can vary by edition.</p>
+    </details>
   </dialog>
   <dialog id="statistics" aria-labelledby="record">
     <form method="dialog"><button aria-label="Close">×</button></form>

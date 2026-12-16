@@ -1,9 +1,9 @@
-import { books } from "./books.js";
+import { books } from "./books.js?v=20261215.4";
 
 export const limit = 6;
 export const byId = new Map(books.map(book => [book.id, book]));
 export const practiceBook = byId.get(768);
-const rotation = books.filter(book => book !== practiceBook);
+const rotation = books.filter(book => book.id !== practiceBook.id);
 const calendar = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/Los_Angeles", year: "numeric", month: "numeric", day: "numeric"
 });
@@ -33,7 +33,7 @@ export function remaining(ms) {
 
 export function normalize(text) {
   return text.normalize("NFD").replace(/\p{Mark}/gu, "").toLowerCase()
-    .replace(/&/g, " and ").replace(/[’'.]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+    .replace(/&/g, " and ").replace(/[’'.]/g, "").replace(/[^\p{Letter}\p{Number}]+/gu, " ").trim();
 }
 
 const library = [...books].sort((a, b) => a.title.localeCompare(b.title, "en")).map(book => ({
@@ -54,7 +54,8 @@ export function search(text) {
 const feedback = {
   match: { mark: "✓", hint: "correct", square: "🟩" },
   close: { mark: "≈", hint: "close", square: "🟨" },
-  miss: { mark: "×", hint: "not close", square: "⬜" }
+  miss: { mark: "×", hint: "not close", square: "⬜" },
+  unknown: { mark: "?", hint: "unavailable", square: "▫️" }
 };
 
 function cell(label, value, state) {
@@ -62,6 +63,7 @@ function cell(label, value, state) {
 }
 
 function block(label, value, target, size, nearby) {
+  if (!value) return cell(label, "", "unknown");
   const index = Math.floor(value / size);
   const distance = Math.abs(Math.floor(target / size) - index);
   const low = index * size;
@@ -70,6 +72,7 @@ function block(label, value, target, size, nearby) {
 }
 
 function category(label, value, target) {
+  if (!value) return cell(label, "", "unknown");
   return cell(label, value, value === target ? "match" : "miss");
 }
 
@@ -88,13 +91,32 @@ export function outcome(guesses, answer) {
   return guesses.length >= limit ? "lost" : "playing";
 }
 
+// Original rounds used numeric Gutenberg IDs. Catalog guesses keep a snapshot
+// of their five clues so a reload never needs to repeat a network lookup.
+export function guessBook(value) {
+  if (byId.has(value)) return byId.get(value);
+  if (!value || !/^OL\d+W$/.test(value.id) || !value.title) return null;
+  if (![value.title, value.author, value.genre, value.gender, value.nationality]
+    .every(field => field == null || (typeof field === "string" && field.length <= 240))) return null;
+  if (![value.year, value.pages].every(n => n == null || (Number.isInteger(n) && n > 0))) return null;
+  return value;
+}
+
+export function alreadyGuessed(guesses, book) {
+  return guesses.some(guess => {
+    const other = guessBook(guess);
+    return other.id === book.id || normalize(other.title) === normalize(book.title);
+  });
+}
+
 // Treat saved games as untrusted input. Resume up to the first terminal guess.
 export function resume(saved, answer) {
   const guesses = [];
   if (Array.isArray(saved)) {
-    for (const id of saved) {
-      if (!byId.has(id) || guesses.includes(id)) continue;
-      guesses.push(id);
+    for (const guess of saved) {
+      const book = guessBook(guess);
+      if (!book || alreadyGuessed(guesses, book)) continue;
+      guesses.push(guess);
       if (outcome(guesses, answer) !== "playing") break;
     }
   }
@@ -129,8 +151,8 @@ export function stats(history, today) {
 
 export function shareText(label, guesses, answer) {
   const score = outcome(guesses, answer) === "won" ? guesses.length : "X";
-  const grid = guesses.map(id => compare(byId.get(id), answer)
+  const grid = guesses.map(guess => compare(guessBook(guess), answer)
     .map(cell => cell.square).join(""));
-  const link = "https://zebrabookclub.com/zook/" + (answer === practiceBook ? "?practice" : "");
+  const link = "https://zebrabookclub.com/zook/" + (answer.id === practiceBook.id ? "?practice" : "");
   return [`Zook ${label}  ${score}/${limit}`, ...grid, link].join("\n");
 }

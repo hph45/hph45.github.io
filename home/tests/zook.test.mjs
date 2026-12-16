@@ -6,6 +6,7 @@ import { books } from "../../zook/books.js";
 import { byId, compare, nextReset, normalize, outcome, practiceBook, puzzle, remaining,
   resume, search, shareText, stats } from "../../zook/game.js";
 import { start } from "../../zook/app.js";
+import { createLibrary, mainGenre } from "../../zook/library.js";
 import { PUBLIC_FILES } from "../../scripts/build-pages.mjs";
 
 const read = file => readFile(new URL("../../" + file, import.meta.url), "utf8");
@@ -13,7 +14,7 @@ const html = await read("zook/index.html");
 
 test("Zook is reachable through both homepage menus and included in the public build", async () => {
   assert.equal((await read("index.html")).match(/href="\/zook\/"/g).length, 2);
-  for (const file of ["index.html", "game.js", "app.js", "books.js", "styles.css"]) {
+  for (const file of ["index.html", "game.js", "app.js", "books.js", "library.js", "styles.css"]) {
     assert.ok(PUBLIC_FILES.includes("zook/" + file));
   }
   assert.doesNotMatch(html, /zook-reader|href="\?practice"|title or author|Later or longer/i);
@@ -27,7 +28,7 @@ test("all books have unique titles, a quote, five clues and a print edition", ()
     assert.ok(Number.isInteger(book.year) && Number.isInteger(book.pages) && book.pages > 0);
     assert.match(book.isbn, /^97[89]\d{10}$/);
     assert.equal([...book.isbn].reduce((sum, n, i) => sum + n * (i % 2 ? 3 : 1), 0) % 10, 0, book.title);
-    assert.ok(search(book.title).includes(book));
+    assert.ok(search(book.title).some(result => result.id === book.id));
     assert.deepEqual(compare(book, book).map(c => c.state), Array(5).fill("match"));
   }
 });
@@ -69,14 +70,14 @@ test("rounds roll at midnight Pacific including both daylight saving transitions
     assert.equal(puzzle(new Date(reset)).number, day.number + 1);
   }
   const days = Array.from({length: books.length - 1}, (_, i) => puzzle(new Date(Date.UTC(2026, 11, 15 + i, 12))).answer);
-  assert.equal(new Set(days).size, days.length);
-  assert.ok(!days.includes(practiceBook));
+  assert.equal(new Set(days.map(book => book.id)).size, days.length);
+  assert.ok(!days.some(book => book.id === practiceBook.id));
   assert.equal(remaining(1), "00:00:01");
   assert.equal(remaining(3601000), "01:00:01");
 });
 
 test("only the exact title wins, and a round ends on the first win or sixth miss", () => {
-  const ids = books.filter(b => b !== practiceBook).slice(0, 6).map(b => b.id);
+  const ids = books.filter(b => b.id !== practiceBook.id).slice(0, 6).map(b => b.id);
   assert.equal(outcome(ids.slice(0, 5), practiceBook), "playing");
   assert.equal(outcome(ids, practiceBook), "lost");
   assert.equal(outcome([...ids.slice(1), practiceBook.id], practiceBook), "won");
@@ -88,11 +89,13 @@ test("only the exact title wins, and a round ends on the first win or sixth miss
   assert.match(shareText("#123", ids, practiceBook), /X\/6/);
 });
 
-function game(t, { practice = false, saved } = {}) {
+function game(t, { practice = false, saved, firstVisit = false } = {}) {
   const win = new Window({url: "https://example.org/zook/" + (practice ? "?practice" : ""),
     settings: { disableJavaScriptFileLoading: true, disableCSSFileLoading: true, disableJavaScriptEvaluation: true }});
   t.after(() => win.happyDOM.close());
   win.document.body.innerHTML = html.split("<body>")[1].split("</body>")[0];
+  win.fetch = async () => ({ ok: true, json: async () => ({ docs: [] }) });
+  if (!firstVisit) win.localStorage.setItem("zook:instructions", "seen");
   if (saved) win.localStorage.setItem("zook:v1", saved);
   start(win);
   const get = id => win.document.getElementById(id);
@@ -142,7 +145,7 @@ test("practice supports keyboard selection, ignores authors and duplicates, and 
 test("a daily game resumes, ends after six misses, offers clipboard sharing and stays finished", async t => {
   const first = game(t);
   const answer = puzzle(new first.win.Date()).answer;
-  const wrong = books.filter(book => book !== answer).slice(0, 6);
+  const wrong = books.filter(book => book.id !== answer.id).slice(0, 6);
   assert.match(first.get("timer").textContent, /^\d\d:\d\d:\d\d$/);
   first.enter(wrong[0].title);
   const second = game(t, { saved: first.save() });
@@ -164,4 +167,93 @@ test("a daily game resumes, ends after six misses, offers clipboard sharing and 
   assert.equal(last.get("guess").hidden, true);
   assert.equal(last.get("finish").open, false);
   assert.equal(last.get("count").textContent, "6 / 6");
+});
+
+test("new players see how to play once, and the daily header goes straight to the quote", async t => {
+  const first = game(t, { firstVisit: true });
+  assert.ok(first.get("rules").open);
+  assert.ok(first.get("practice").hidden);
+  assert.doesNotMatch(first.win.document.querySelector("main").textContent, /No\. \d|Guess the book in six tries/);
+  assert.equal(first.get("date"), null);
+  first.get("rules").close();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(first.win.localStorage.getItem("zook:instructions"), "seen");
+  const returning = game(t);
+  assert.equal(returning.get("rules").open, false);
+  returning.get("help").click();
+  assert.ok(returning.get("rules").open);
+});
+
+const dune = {
+  key: "/works/OL893414W", title: "Dune", first_publish_year: 1965,
+  author_key: ["OL79034A"], author_name: ["Frank Herbert"],
+  number_of_pages_median: 605, subject: ["Fiction", "Fiction, science fiction, general", "Fantasy"]
+};
+const reply = data => ({ ok: true, json: async () => data });
+
+test("external title lookup enriches a book from its linked author, scores one genre, and caches results", async () => {
+  const urls = [];
+  const claim = id => [{ mainsnak: { datavalue: { value: {id} } } }];
+  const library = createLibrary({
+    Date, AbortSignal, setTimeout: resolve => resolve(),
+    async fetch(url) {
+      urls.push(new URL(url));
+      if (url.includes("/search.json")) return reply({docs: [dune, dune, {...dune, title:"Frankenstein"}]});
+      if (url.includes("/authors/OL79034A")) return reply({remote_ids: {wikidata: "Q7934"}});
+      return reply({ entities: { Q7934: { claims: { P21: claim("Q6581097"), P27: claim("Q30") } } } });
+    }
+  });
+  const options = await library.find("Dune");
+  assert.equal(options.length, 1);
+  const guess = await library.complete(options[0]);
+  assert.equal(urls[0].searchParams.get("title"), "Dune");
+  assert.equal(urls[0].searchParams.has("author"), false);
+  assert.equal(guess.nationality, "American");
+  assert.equal(guess.gender, "Man");
+  assert.equal(guess.genre, "Sci-fi");
+  assert.equal(byId.get(84).genre, "Sci-fi");
+  assert.equal(compare(guess, byId.get(84))[1].state, "match");
+  assert.equal(mainGenre(["Fantasy", "Science fiction"]), "Fantasy");
+  assert.equal(mainGenre(["Fiction"]), null);
+  await library.complete((await library.find("Dune"))[0]);
+  assert.equal(urls.length, 3);
+});
+
+test("external guesses survive a reload without a network call, with missing clues kept neutral", async t => {
+  const first = game(t);
+  first.win.fetch = async () => reply({docs: [{ ...dune, author_key: [], number_of_pages_median: null }]});
+  first.enter("Dune");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(first.get("count").textContent, "1 / 6");
+  assert.equal(first.get("guesses").querySelectorAll(".unknown").length, 3);
+  assert.doesNotMatch(first.get("feedback").textContent, /undefined|null|NaN/);
+  const second = game(t, { saved: first.save() });
+  assert.match(second.get("guesses").textContent, /Dune/);
+  second.win.fetch = async () => reply({docs:[dune]});
+  second.enter("Dune");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.match(second.get("message").textContent, /already/);
+  second.enter(puzzle(new second.win.Date()).answer.title);
+  assert.match(second.get("round").textContent, /2\/6/);
+  assert.equal(second.get("score-grid").children.length, 10);
+});
+
+test("a stale, failed or empty lookup cannot consume a guess", async t => {
+  const round = game(t);
+  let finish;
+  round.win.fetch = () => new Promise(resolve => { finish = resolve; });
+  round.enter("Dune");
+  round.enter("Frankenstein");
+  finish(reply({ docs: [dune] }));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.doesNotMatch(round.get("guesses").textContent, /Dune/);
+  assert.equal(round.get("count").textContent, "1 / 6");
+  const offline = game(t);
+  offline.win.fetch = async () => { throw new Error("Offline"); };
+  offline.enter("Unlisted title");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(offline.get("count").textContent, "0 / 6");
+  assert.match(offline.get("message").textContent, /unavailable/);
+  offline.enter("Frankenstein");
+  assert.equal(offline.get("count").textContent, "1 / 6");
 });

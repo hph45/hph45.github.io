@@ -30,13 +30,14 @@ h2 { max-width: none; }
 .issue { margin: 5px auto 0 0; border-left: 1px solid #b7b6b2; padding-left: 20px; }
 .label { font: 650 .7rem/1.35 var(--sans); letter-spacing: .15em; text-transform: uppercase; }
 .issue .label { display: block; margin-bottom: 3px; }
+#help { margin-left: auto; }
 .tool { gap: 7px; min-height: 44px; font-size: 1rem; }
 .tool svg { width: 21px; height: 21px; }
 .tool:hover { color: var(--dim); }
 .clue { padding: clamp(28px, 4vh, 42px) 0; text-align: center; }
 blockquote {
   max-width: 35ch;
-  margin: 14px auto 0;
+  margin: 0 auto;
   font-size: clamp(1.75rem, 3.5vw, 2.32rem);
   font-style: italic;
   letter-spacing: -.024em;
@@ -57,7 +58,7 @@ blockquote {
 }
 #title:focus { outline: none; box-shadow: inset 0 0 0 1px; }
 #title::placeholder { color: var(--dim); opacity: 1; }
-#clear, dialog form button { width: 44px; height: 44px; font: 24px/1 var(--sans); }
+#clear, dialog form button:not(.primary) { width: 44px; height: 44px; font: 24px/1 var(--sans); }
 #clear { position: absolute; top: calc(50% - 22px); right: 0; }
 .primary {
   justify-content: center;
@@ -124,6 +125,7 @@ blockquote {
 #guesses { display: grid; gap: 6px; padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
 .row { min-height: 43px; }
 .book { display: flex; align-items: center; gap: 11px; padding-right: 7px; }
+.book > div { min-width: 0; overflow-wrap: anywhere; }
 .number { font-style: italic; font-size: 1.05rem; color: var(--dim); }
 .book strong { font-size: 1.03rem; line-height: 1.05; overflow-wrap: anywhere; }
 .byline { display: block; margin-top: 2px; }
@@ -162,13 +164,26 @@ dialog {
   overscroll-behavior: contain;
 }
 dialog::backdrop { background: #12120f66; }
-dialog form { position: absolute; top: 12px; right: 12px; }
+dialog:not(#rules) form, .dismiss { position: absolute; top: 12px; right: 12px; }
 dialog h2 { font-size: 2rem; letter-spacing: -.04em; }
 dialog p, .totals { margin-top: 16px; }
-dialog dl { padding: 14px 0; border-block: 1px solid var(--line-soft); }
-dt { font-weight: bold; display: inline; margin-right: .3em; }
-dd { display: inline; margin: 0; }
-dd::after { content: ""; display: block; height: .28em; }
+#rules { width: min(456px, 94%); }
+#rules p { margin-top: 12px; }
+#rules dl { margin: 14px 0; }
+#rules dt { margin-top: 10px; font-weight: bold; }
+#rules dd { color: var(--muted); margin: 0; font-size: .96rem; }
+.guide { display: flex; justify-content: space-between; gap: 5px; padding: 14px 0; border-block: 1px solid var(--line-soft); margin: 18px 0; }
+.guide span { display: flex; gap: 6px; align-items: center; font-size: clamp(.82rem, 3.8vw, 1rem); }
+.guide b { display: grid; place-items: center; width: 1.7em; height: 1.7em; border-radius: 3px; font-family: var(--sans); }
+#play { width: 100%; height: 46px; margin-top: 18px; }
+#rules details { margin-top: 16px; }
+#rules summary { font-size: .9rem; color: var(--dim); cursor: pointer; }
+#rules a { text-underline-offset: 2px; }
+.tile.unknown { border: 1px dashed #b7b6b2; background: white; color: var(--dim); }
+#score-grid .unknown { border: 1px dashed #b7b6b2; }
+#suggestions li { overflow-wrap: anywhere; }
+#guess[aria-busy=true] .primary { background: var(--muted); cursor: progress; }
+#message[data-status=loading] { color: var(--muted); }
 .note { font-size: .93rem; color: var(--dim); }
 .totals { display: flex; justify-content: space-between; text-align: center; }
 .totals strong { display: block; font-size: 2rem; }
@@ -190,7 +205,7 @@ dialog h3 { margin-bottom: 8px; }
   .tool span { display: none; }
   .clue { padding-block: 25px; }
   .label { font-size: .61rem; letter-spacing: .1em; }
-  blockquote { font-size: clamp(1.38rem, 6.6vw, 1.85rem); line-height: 1.13; margin-top: 10px; }
+  blockquote { font-size: clamp(1.38rem, 6.6vw, 1.85rem); line-height: 1.13; }
   #guess { gap: 7px; }
   .search { position: static; }
   #title, .primary { font-size: 1rem; height: 48px; }

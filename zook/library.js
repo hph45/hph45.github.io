@@ -1,0 +1,135 @@
+import { books } from "./books.js?v=20261215.4";
+import { normalize } from "./game.js?v=20261215.4";
+
+const fields = "key,title,author_key,author_name,first_publish_year,number_of_pages_median,subject";
+const localAuthors = new Map(books.map(book => [normalize(book.author), book]));
+const genres = [
+  ["Sci-fi", /science fiction|sci fi|space opera|cyberpunk|dystopia/],
+  ["Fantasy", /fantasy|fairy tales|magic realism/],
+  ["Gothic", /gothic/],
+  ["Mystery", /myster(y|ies)|detective|whodunit/],
+  ["Romance", /romance|love stories/],
+  ["Adventure", /adventure/],
+  ["Historical", /historical fiction|fiction historical/],
+  ["Memoir", /memoir|autobiograp/],
+  ["Comedy", /comed(y|ies)|humorous fiction/],
+  ["Satire", /satir(e|ical)/],
+  ["Stories", /short stories/],
+  ["Horror", /horror/],
+  ["Thriller", /thriller|suspense/],
+  ["Poetry", /poetry|poems/],
+  ["Biography", /biography/],
+  ["Literary", /literary fiction|fiction literary/]
+];
+
+// Prefer specific shelving terms over generic tags, using the catalog's order.
+export function mainGenre(subjects) {
+  for (const subject of subjects || []) {
+    const tag = normalize(subject);
+    const genre = genres.find(([, pattern]) => pattern.test(tag));
+    if (genre) return genre[0];
+  }
+  return null;
+}
+
+function catalogBook(doc) {
+  const id = doc.key?.match(/^\/works\/(OL\d+W)$/)?.[1];
+  const title = doc.title?.trim();
+  if (!id || !title || title.length > 240) return null;
+  const author = doc.author_name?.[0] || "";
+  const year = doc.first_publish_year;
+  const pages = doc.number_of_pages_median;
+  return {
+    id, title, author,
+    authorKey: doc.author_key?.length === 1 ? doc.author_key[0] : null,
+    year: Number.isInteger(year) && year > 0 ? year : null,
+    pages: Number.isInteger(pages) && pages > 0 ? pages : null,
+    genre: mainGenre(doc.subject),
+    nationality: null, gender: null
+  };
+}
+
+function values(claims, property) {
+  return (claims?.[property] || []).filter(claim => claim.rank !== "deprecated")
+    .map(claim => claim.mainsnak?.datavalue?.value).filter(Boolean);
+}
+
+const countries = {
+  Q30: "American", Q145: "British", Q174193: "British", Q27: "Irish",
+  Q142: "French", Q16: "Canadian", Q159: "Russian", Q34266: "Russian", Q29: "Spanish"
+};
+const genders = { Q6581097: "Man", Q6581072: "Woman", Q48270: "Nonbinary" };
+
+export function createLibrary(win) {
+  const cache = new Map();
+  let nextRequest = 0;
+
+  // Share lookups across autocomplete, Enter and repeated authors. Space out
+  // Open Library calls even when typing and submitting in quick succession.
+  function read(url) {
+    if (cache.has(url)) return cache.get(url);
+    const request = (async () => {
+      if (url.startsWith("https://openlibrary.org/")) {
+        const now = win.Date.now();
+        const delay = Math.max(0, nextRequest - now);
+        nextRequest = now + delay + 1050;
+        if (delay) await new Promise(resolve => win.setTimeout(resolve, delay));
+      }
+      const response = await win.fetch(url, {
+        credentials: "omit", referrerPolicy: "no-referrer",
+        signal: win.AbortSignal.timeout(5500)
+      });
+      if (!response.ok) throw new Error("Catalog lookup failed");
+      return response.json();
+    })();
+    cache.set(url, request);
+    if (cache.size > 60) cache.delete(cache.keys().next().value);
+    request.catch(() => cache.delete(url));
+    return request;
+  }
+
+  async function find(text) {
+    const query = normalize(text);
+    if (!query) return [];
+    const url = "https://openlibrary.org/search.json?title=" + encodeURIComponent(text.trim())
+      + "&fields=" + fields + "&lang=en&limit=8";
+    const data = await read(url);
+    const found = [];
+    for (const doc of data.docs) {
+      const book = catalogBook(doc);
+      if (!book) continue;
+      const title = normalize(book.title);
+      if (found.some(item => item.id === book.id || normalize(item.title) === title)) continue;
+      if (books.some(item => normalize(item.title) === title)) continue;
+      found.push(book);
+    }
+    return found;
+  }
+
+  async function complete(book) {
+    const known = localAuthors.get(normalize(book.author));
+    if (known) return { ...book, nationality: known.nationality, gender: known.gender };
+    if (!/^OL\d+A$/.test(book.authorKey)) return book;
+    const result = { ...book };
+    try {
+      const author = await read("https://openlibrary.org/authors/" + book.authorKey + ".json");
+      const id = author.remote_ids?.wikidata;
+      if (!/^Q\d+$/.test(id)) return result;
+      const api = "https://www.wikidata.org/w/api.php?";
+      const data = await read(api + "action=wbgetentities&ids=" + id + "&props=claims&format=json&origin=*");
+      const claims = data.entities?.[id]?.claims;
+      result.gender = genders[values(claims, "P21")[0]?.id] || null;
+      const country = values(claims, "P27")[0]?.id;
+      if (countries[country]) result.nationality = countries[country];
+      else if (/^Q\d+$/.test(country)) {
+        const details = await read(api + "action=wbgetclaims&entity=" + country + "&property=P1549&format=json&origin=*");
+        const names = values(details.claims, "P1549").filter(value => value.language === "en");
+        result.nationality = names.sort((a, b) => a.text.length - b.text.length)[0]?.text || null;
+      }
+    } catch {
+      // A missing author record should never turn into an incorrect clue.
+    }
+    return result;
+  }
+  return { find, complete };
+}
