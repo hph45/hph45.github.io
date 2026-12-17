@@ -1,14 +1,18 @@
 import { createLibrary } from "./library.js?v=20261216.1";
 import { amazonLink, createResults } from "./results.js?v=20261216.1";
+import { hintsByBook } from "./hints.js?v=20261217.2";
+import { createStory } from "./story.js?v=20261217.5";
 import { alreadyGuessed, byId, compare, exactTitle, guessBook, limit, nextReset, normalize, outcome, practiceBook, puzzle, remaining, resume, search, shareText, stats } from "./game.js?v=20261216.1";
 
 const storageKey = "zook:v1";
+const hintsKey = "zook:hints-day";
 
 export function start(win) {
   const doc = win.document;
   const get = id => doc.getElementById(id);
   const form = get("guess"), input = get("title"), list = get("suggestions");
   const practice = new URLSearchParams(win.location.search).has("practice");
+  const hintMode = get("hint-mode");
   const element = (name, className, text) => {
     const node = doc.createElement(name);
     if (className) node.className = className;
@@ -17,6 +21,7 @@ export function start(win) {
   };
   const library = createLibrary(win);
   const globalStats = createResults(win);
+  const story = createStory(win);
   let day, answer, guesses, results = [], selected;
   let lookupTimer, revision = 0, attempt = 0;
   let history = {};
@@ -44,7 +49,7 @@ export function start(win) {
     }
   }
 
-  function row(index, animate) {
+  function row(index, animate, clue) {
     const book = guessBook(guesses[index]);
     const li = element("li", "row");
     const title = element("div", "book");
@@ -72,22 +77,66 @@ export function start(win) {
         element("span", "visually-hidden", ", " + hint));
       li.append(tile);
     });
+    if (clue) {
+      const cell = element("div", "hint-cell", clue);
+      cell.prepend(element("span", "visually-hidden", "Hint " + (index + 1) + ". "));
+      li.append(cell);
+    }
     if (animate) {
       const hints = feedback.map(cell => `${cell.label} ${cell.value}, ${cell.hint}`);
+      if (clue) hints.push("Hint " + (index + 1) + ". " + clue);
       get("feedback").textContent = [book.title, ...hints, `${limit - guesses.length} guesses left`].join(". ");
     }
     return li;
   }
 
+  function drawBoard(animate = false) {
+    const enabled = hintMode.getAttribute("aria-checked") === "true";
+    // Only the first five misses can lead to another guess.
+    const misses = guesses.length - Number(outcome(guesses, answer) === "won");
+    const clues = enabled ? hintsByBook[answer.gutenbergId].slice(0, Math.min(misses, limit - 1)) : [];
+    get("board").classList.toggle("with-hints", enabled);
+    get("board").querySelector(".hint-heading").hidden = !enabled;
+    get("guesses").replaceChildren(...Array.from({length: limit}, (_, i) =>
+      row(i, animate && i === guesses.length - 1, clues[i])));
+    const bar = get("hint-bar");
+    bar.hidden = !clues.length;
+    bar.replaceChildren(...clues.map((text, i) => {
+      const item = element("li");
+      item.append(element("b", "label", "Hint " + (i + 1)), element("span", "", text));
+      return item;
+    }).reverse());
+  }
+
+  hintMode.addEventListener("click", () => {
+    sync();
+    const enabled = hintMode.getAttribute("aria-checked") !== "true";
+    hintMode.setAttribute("aria-checked", String(enabled));
+    if (!practice) {
+      try {
+        if (enabled) win.localStorage.setItem(hintsKey, String(day.number));
+        else win.localStorage.removeItem(hintsKey);
+      } catch { /* The toggle also works with browser storage blocked. */ }
+    }
+    get("feedback").textContent = "";
+    drawBoard();
+  });
+
   function showScore() {
     const won = outcome(guesses, answer) === "won";
-    get("round").textContent = `Zook ${practice ? "Practice" : "#" + day.number} · ${won ? guesses.length : "X"}/${limit}`;
+    const edition = practice ? "Practice" : "#" + day.number;
+    const score = `${won ? guesses.length : "X"}/${limit}`;
+    get("round").textContent = `Zook ${edition} · ${score}`;
     get("headline").textContent = won ? (guesses.length === 1 ? "First try!" : "You got it!") : "Out of guesses";
-    get("score-grid").replaceChildren(...guesses.flatMap(id =>
-      compare(guessBook(id), answer).map(cell => element("span", cell.state))));
+    const grid = guesses.map(id => compare(guessBook(id), answer).map(cell => cell.state));
+    get("score-grid").replaceChildren(...grid.flatMap(row => row.map(state => element("span", state))));
     get("shared").textContent = "";
     get("copy").hidden = true;
     get("finish").showModal();
+    story.prepare({
+      cover: get("solution-link").querySelector("img"),
+      number: practice ? null : day.number, date: day.date, grid
+    });
   }
 
   function revealBook() {
@@ -117,8 +166,7 @@ export function start(win) {
     const finished = state !== "playing";
     form.hidden = finished;
     get("count").textContent = `${guesses.length} / ${limit}`;
-    get("guesses").replaceChildren(...Array.from({length: limit}, (_, i) =>
-      row(i, animate && i === guesses.length - 1)));
+    drawBoard(animate);
     get("result").hidden = !finished;
     get("free-edition").hidden = !finished;
     if (finished) {
@@ -137,11 +185,17 @@ export function start(win) {
     const current = puzzle(new win.Date());
     const changed = day && current.number !== day.number;
     if (day && practice) return false;
+    if (!practice && (!day || changed)) {
+      let enabled = false;
+      try { enabled = win.localStorage.getItem(hintsKey) === String(current.number); } catch { /* Start off. */ }
+      hintMode.setAttribute("aria-checked", String(enabled));
+    }
     load();
     const saved = history[current.number];
     const restored = !practice && saved?.answer === current.answer.id ? resume(saved.guesses, current.answer) : [];
     if (day && !changed && JSON.stringify(restored) === JSON.stringify(guesses)) return false;
     day = current;
+    if (get("story-preview").open) get("story-preview").close();
     if (get("finish").open) get("finish").close();
     answer = practice ? practiceBook : day.answer;
     guesses = restored;

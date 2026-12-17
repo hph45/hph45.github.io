@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { Window } from "happy-dom";
 import { catalog } from "../../zook/catalog.js";
 import { books } from "../../zook/books.js";
+import { hintsByBook } from "../../zook/hints.js";
 import { byId, compare, exactTitle, nextReset, normalize, outcome, practiceBook, puzzle, remaining,
   resume, search, shareText, stats } from "../../zook/game.js";
 import { start } from "../../zook/app.js";
@@ -17,7 +18,7 @@ const html = await read("zook/index.html");
 
 test("Zook is reachable through both homepage menus and included in the public build", async () => {
   assert.equal((await read("index.html")).match(/href="\/zook\/"/g).length, 2);
-  for (const file of ["index.html", "game.js", "app.js", "books.js", "catalog.js", "library.js", "results.js", "styles.css"]) {
+  for (const file of ["index.html", "game.js", "app.js", "books.js", "catalog.js", "library.js", "results.js", "hints.js", "story.js", "styles.css"]) {
     assert.ok(PUBLIC_FILES.includes("zook/" + file));
   }
   assert.doesNotMatch(html, /zook-reader|href="\?practice"|title or author|Later or longer/i);
@@ -71,6 +72,21 @@ test("daily and practice books have unique titles, a quote, five clues and a pri
     assert.equal([...book.isbn].reduce((sum, n, i) => sum + n * (i % 2 ? 3 : 1), 0) % 10, 0, book.title);
     assert.ok(search(book.title).some(result => result.id === book.id));
     assert.deepEqual(compare(book, book).map(c => c.state), Array(5).fill("match"));
+  }
+});
+
+test("each answer has five distinct short hints that avoid the title and its aliases", () => {
+  assert.equal(Object.keys(hintsByBook).length, books.length);
+  for (const book of books) {
+    const hints = hintsByBook[book.gutenbergId];
+    assert.equal(hints.length, 5, book.title);
+    assert.equal(new Set(hints.map(normalize)).size, 5, book.title);
+    for (const hint of hints) {
+      assert.ok(hint.trim() && hint.length <= 60, hint);
+      for (const title of [book.title, book.aliases].flat().filter(Boolean)) {
+        assert.ok(!(" " + normalize(hint) + " ").includes(" " + normalize(title) + " "), hint);
+      }
+    }
   }
 });
 
@@ -149,7 +165,7 @@ test("only the exact title wins, and a round ends on the first win or sixth miss
   assert.match(shareText("#123", ids, practiceBook), /X\/6/);
 });
 
-function game(t, { practice = false, saved, firstVisit = false, now, live, fetch, pending } = {}) {
+function game(t, { practice = false, saved, firstVisit = false, now, live, fetch, pending, hintsDay } = {}) {
   const host = live ? "https://zebrabookclub.com" : "https://example.org";
   const win = new Window({url: host + "/zook/" + (practice ? "?practice" : ""),
     settings: { disableJavaScriptFileLoading: true, disableCSSFileLoading: true, disableJavaScriptEvaluation: true }});
@@ -165,6 +181,7 @@ function game(t, { practice = false, saved, firstVisit = false, now, live, fetch
   if (pending) win.localStorage.setItem("zook:pending-result", pending);
   if (!firstVisit) win.localStorage.setItem("zook:instructions", "seen");
   if (saved) win.localStorage.setItem("zook:v1", saved);
+  if (hintsDay) win.localStorage.setItem("zook:hints-day", hintsDay);
   start(win);
   const get = id => win.document.getElementById(id);
   const type = title => {
@@ -177,6 +194,54 @@ function game(t, { practice = false, saved, firstVisit = false, now, live, fetch
   };
   return { win, get, enter, type, save: () => win.localStorage.getItem("zook:v1") };
 }
+
+test("the hints switch reveals only misses, in row order on desktop and newest first on mobile", t => {
+  const { get, enter } = game(t, { practice: true });
+  const toggle = get("hint-mode");
+  const clues = hintsByBook[practiceBook.gutenbergId];
+  assert.equal(toggle.getAttribute("aria-checked"), "false");
+  enter("Pride and Prejudice");
+  assert.ok(get("hint-bar").hidden);
+  assert.equal(get("guesses").querySelector(".hint-cell"), null);
+  toggle.click();
+  enter("Pride and Prejudice");
+  assert.equal(get("hint-bar").children.length, 1);
+  enter("Jane Eyre");
+  assert.ok(get("feedback").textContent.includes(clues[1]));
+  const cells = get("guesses").querySelectorAll(".hint-cell");
+  assert.equal(cells.length, 2);
+  cells.forEach((cell, i) => assert.ok(cell.textContent.endsWith(clues[i])));
+  assert.deepEqual(Array.from(get("hint-bar").querySelectorAll("li span"), el => el.textContent), [clues[1], clues[0]]);
+  toggle.click();
+  assert.ok(!get("board").textContent.includes(clues[1]));
+  assert.ok(get("hint-bar").hidden);
+  toggle.click();
+  enter(practiceBook.title);
+  assert.ok(get("finish").open);
+  assert.equal(get("score-grid").children.length, 15);
+  assert.equal(get("hint-bar").children.length, 2);
+  assert.ok(!get("finish").textContent.includes(clues[1]));
+});
+
+test("hints resume for the same daily book, stop at five and reset for the next day", t => {
+  const now = Date.parse("2026-12-16T12:00:00Z");
+  const answer = puzzle(new Date(now)).answer;
+  const misses = books.filter(b => b.id !== answer.id).slice(0, 6);
+  const first = game(t, { now });
+  first.get("hint-mode").click();
+  first.enter(misses[0].title);
+  const hintsDay = first.win.localStorage.getItem("zook:hints-day");
+  const resumed = game(t, { now, hintsDay, saved: first.save() });
+  assert.equal(resumed.get("hint-bar").children.length, 1);
+  for (const book of misses.slice(1)) resumed.enter(book.title);
+  assert.equal(resumed.get("hint-bar").children.length, 5);
+  assert.equal(resumed.get("guesses").querySelectorAll(".hint-cell").length, 5);
+  assert.equal(resumed.get("finish").open, true);
+  assert.equal(resumed.get("solution-title").textContent, answer.title);
+  assert.equal(resumed.get("share").textContent.trim(), "Share with friends");
+  const next = game(t, { now: now + 86400000, hintsDay, saved: resumed.save() });
+  assert.equal(next.get("hint-mode").getAttribute("aria-checked"), "false");
+});
 
 test("a former guess-only title keeps its saved ID and links to the right book after a win", t => {
   const now = Date.UTC(2026, 11, 15 + 75, 12);
@@ -214,6 +279,75 @@ test("every answer has a local JPEG and a tagged Amazon product link for its pri
 });
 
 const settle = () => new Promise(resolve => setImmediate(resolve));
+test("story sharing shows the centered grid on navy with the Pacific date and daily number", async t => {
+  const now = Date.parse("2026-12-18T06:45:00Z"); // Still December 17 in Los Angeles.
+  const { win, get, enter } = game(t, { now });
+  const words = [];
+  const backgroundFills = [];
+  const tiles = [];
+  const cover = get("solution-link").querySelector("img");
+  cover.decode = async () => {};
+  Object.defineProperties(cover, { naturalWidth: { value: 279 }, naturalHeight: { value: 450 } });
+  const coverTargets = [];
+  // Record canvas operations in happy-dom, which has no rasterizer.
+  const canvases = win.HTMLCanvasElement.prototype;
+  t.mock.method(canvases, "getContext", function () {
+    return new Proxy({
+      canvas: this,
+      fillText: text => words.push(text),
+      drawImage: source => { if (source === cover) coverTargets.push([this.width, this.height]); },
+      fillRect(...args) { backgroundFills.push([this.fillStyle, ...args]); },
+      roundRect: (x, y, width) => tiles.push({ x, y, width }),
+    }, { get: (target, key) => target[key] ?? (() => {}) });
+  });
+  let size;
+  t.mock.method(canvases, "toBlob", function (done, type) {
+    size = [this.width, this.height];
+    done(new win.Blob(["image"], { type }));
+  });
+  let payload;
+  win.navigator.canShare = () => true;
+  win.navigator.share = async data => { payload = data; };
+  enter(puzzle(new Date(now)).answer.title);
+  assert.equal(get("post-story").nextElementSibling, get("share"));
+  get("post-story").click();
+  await settle();
+  assert.deepEqual(size, [1080, 1920]);
+  assert.deepEqual(Object.keys(payload), ["files"]);
+  assert.deepEqual(payload.files.map(f => [f.name, f.type]), [["zook-story.png", "image/png"]]);
+  assert.ok(["Zook #3", "December 17, 2026"].every(word => words.includes(word)));
+  assert.doesNotMatch(words.join(" "), /Score|[1-6X]\/6/);
+  assert.doesNotMatch(words.join(" "), /Puzzle|Practice|Result|First try|Solved|Missed|Alice|Carroll|1865|176|Fantasy/);
+  assert.deepEqual(backgroundFills, [["#0b1930", 0, 0, 1080, 1920]]);
+  assert.equal(tiles.length, 5);
+  assert.equal(tiles[0].x, size[0] - tiles[4].x - tiles[4].width);
+  assert.equal(coverTargets.length, 1);
+  assert.ok(coverTargets[0][0] < 60 && coverTargets[0][1] < 70);
+  assert.equal(get("story-preview").open, false);
+  win.navigator.share = async () => { throw new win.DOMException("Cancel", "AbortError"); };
+  get("post-story").click();
+  await settle();
+  assert.equal(get("story-preview").open, false);
+  assert.equal(get("story-options").hidden, false);
+  win.navigator.canShare = () => false;
+  t.mock.method(win.URL, "createObjectURL", () => "blob:story");
+  get("post-story").click();
+  await settle();
+  assert.ok(get("story-preview").open);
+  assert.equal(get("save-story").href, get("story-image").src);
+  assert.equal(get("save-story").download, "zook-story.png");
+  assert.equal(coverTargets.length, 1);
+  words.length = 0;
+  const practice = game(t, { practice: true, now });
+  practice.win.navigator.canShare = () => true;
+  practice.win.navigator.share = async () => {};
+  practice.get("solution-link").querySelector("img").decode = async () => {};
+  practice.enter(practiceBook.title);
+  await settle();
+  assert.ok(words.includes("Zook"));
+  assert.doesNotMatch(words.join(" "), /Practice|#|Wuthering|Heights|Emily|Bront|1847|352|Gothic/);
+});
+
 test("daily finishes submit a minimal result without credentials, with no backfill or practice submissions", async t => {
   const now = Date.parse("2026-12-16T12:00:00Z");
   const calls = [];

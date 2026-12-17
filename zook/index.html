@@ -46,8 +46,8 @@
   <link rel="icon" type="image/jpeg" href="/zebra%20white.jpeg">
   <link rel="stylesheet" href="/styles.css?v=20261215.1">
   <link rel="stylesheet" href="/assets/page-motion.css">
-  <link rel="stylesheet" href="./styles.css?v=20261216.2">
-  <script type="module" src="./app.js?v=20261216.2"></script>
+  <link rel="stylesheet" href="./styles.css?v=20261217.5">
+  <script type="module" src="./app.js?v=20261217.5"></script>
 </head>
 <body>
   <header class="site-header">
@@ -68,6 +68,9 @@
         <span class="label">Practice</span>
         <a href="./">Back to daily</a>
       </div>
+      <button id="hint-mode" type="button" role="switch" aria-checked="false" aria-controls="board">
+        Hints <span aria-hidden="true"></span>
+      </button>
       <button class="tool" id="help" aria-haspopup="dialog" aria-label="How to play">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 4.7 2.47c-1.1.73-1.7 1.09-1.7 2.53m0 3h.01"/></svg>
         <span>How to play</span>
@@ -104,7 +107,7 @@
       <button id="show-score" class="primary" aria-haspopup="dialog">View &amp; share score</button>
     </section>
 
-    <section class="board" aria-label="Your guesses" data-nosnippet>
+    <section class="board" id="board" aria-label="Your guesses" data-nosnippet>
       <div class="columns" aria-hidden="true">
         <span>Book <small id="count"></small></span>
         <span><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v5m10-5v5M3 11h18"/></svg><b>Publication<br>date</b></span>
@@ -112,12 +115,14 @@
         <span><svg viewBox="0 0 24 24"><path d="M4 5h16M4 10h16M4 15h16M4 20h9"/></svg><b>Length<br>(pages)</b></span>
         <span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4.5" ry="10"/><path d="M2 12h20"/></svg><b>Author<br>nationality</b></span>
         <span><svg viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4.5"/><path d="M4 21a8 7 0 0 1 16 0Z"/></svg><b>Author<br>gender</b></span>
+        <span class="hint-heading" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9ZM9 20h6m-5 3h4"/></svg><b>Hint</b></span>
       </div>
       <ol id="guesses" role="list"></ol>
+      <ol id="hint-bar" aria-label="Hints, newest first" role="list" hidden></ol>
       <p class="visually-hidden" role="status" id="feedback"></p>
     </section>
     <footer class="game-footer">
-      <p>Zook is a free daily book guessing game from Zebra Book Club. <a href="/privacy/#zook">Privacy</a></p>
+      <p>Zook is a free daily book guessing game from Zebra Book Club. <span data-nosnippet>As an Amazon Associate I earn from qualifying purchases.</span> <a href="/privacy/#zook">Privacy</a></p>
       <div class="countdown" data-nosnippet hidden>Next Zook <span role="timer" id="timer"></span></div>
     </footer>
   </main>
@@ -136,9 +141,25 @@
     </span></p>
     <div id="score-grid" aria-hidden="true"></div>
     <p id="invitation">Send your score to friends and see how they do. The answer stays a secret.</p>
-    <button id="share" class="primary"><svg class="icon-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#share"/></svg> Share with friends</button>
+    <div class="score-actions">
+      <button id="post-story" class="primary">
+        <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="17.6" cy="6.5" r="1.2" fill="currentColor" stroke="none"/></svg>
+        <span>Post on your story</span>
+      </button>
+      <button id="share" class="primary"><svg class="icon-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#share"/></svg><span>Share with friends</span></button>
+    </div>
+    <button id="story-options" aria-haspopup="dialog" hidden>Save story image</button>
     <p id="shared" role="status"></p>
     <textarea id="copy" aria-label="Copy your result" readonly hidden></textarea>
+  </dialog>
+
+  <dialog id="story-preview" aria-labelledby="story-heading">
+    <form method="dialog"><button aria-label="Close">×</button></form>
+    <h2 id="story-heading">Your story</h2>
+    <img id="story-image" width="1080" height="1920" alt="Your Zook guess grid with the book details obscured">
+    <p id="story-instructions">Save the image, then add it to your Instagram story.</p>
+    <a class="primary" id="save-story" download="zook-story.png">Save image</a>
+    <a href="https://www.instagram.com/" target="_blank" rel="noopener noreferrer">Open Instagram ↗</a>
   </dialog>
 
   <dialog id="rules" aria-labelledby="instructions">
@@ -160,6 +181,7 @@
         <dd>These must match exactly. Each book has one main genre.</dd>
       </dl>
       <p class="note">Only the right title wins. If a book is missing a clue, you keep your guess.</p>
+      <p class="note">Turn on Hints for an easier clue after each of your first five misses.</p>
       <button class="primary" id="play" autofocus>Play Zook <svg class="icon-arrow" viewBox="0 0 24 24" aria-hidden="true"><use href="/assets/icons.svg#arrow-right"/></svg></button>
     </form>
     <details><summary>Book sources</summary>
