@@ -57,7 +57,7 @@ export function start(win) {
     li.append(title);
     if (!book) {
       li.classList.add("empty");
-      li.setAttribute("aria-hidden", "true");
+      (clue ? title : li).setAttribute("aria-hidden", "true");
       for (let i = 0; i < 5; i++) li.append(element("div", "tile"));
       return li;
     }
@@ -77,12 +77,7 @@ export function start(win) {
         element("span", "visually-hidden", ", " + hint));
       li.append(tile);
     });
-    if (clue) {
-      const cell = element("div", "hint-cell", clue);
-      cell.prepend(element("span", "visually-hidden", "Hint " + (index + 1) + ". "));
-      li.append(cell);
-    }
-    if (animate) {
+    if (animate && !form.hidden) {
       const hints = feedback.map(cell => `${cell.label} ${cell.value}, ${cell.hint}`);
       if (clue) hints.push("Hint " + (index + 1) + ". " + clue);
       get("feedback").textContent = [book.title, ...hints, `${limit - guesses.length} guesses left`].join(". ");
@@ -90,15 +85,25 @@ export function start(win) {
     return li;
   }
 
-  function drawBoard(animate = false) {
-    const enabled = hintMode.getAttribute("aria-checked") === "true";
-    // Only the first five misses can lead to another guess.
-    const misses = guesses.length - Number(outcome(guesses, answer) === "won");
-    const clues = enabled ? hintsByBook[answer.gutenbergId].slice(0, Math.min(misses, limit - 1)) : [];
+  function drawBoard(finished, animate = false) {
+    hintMode.hidden = finished;
+    const enabled = finished || hintMode.getAttribute("aria-checked") === "true";
+    // While playing, every accepted guess is a miss. Once finished, reveal
+    // all five hints, including the ones alongside unused rows.
+    const hintCount = finished ? limit - 1 : guesses.length;
+    const clues = enabled ? hintsByBook[answer.gutenbergId].slice(0, hintCount) : [];
     get("board").classList.toggle("with-hints", enabled);
     get("board").querySelector(".hint-heading").hidden = !enabled;
-    get("guesses").replaceChildren(...Array.from({length: limit}, (_, i) =>
-      row(i, animate && i === guesses.length - 1, clues[i])));
+    get("guesses").replaceChildren(...Array.from({length: limit}, (_, i) => {
+      const item = row(i, animate && i === guesses.length - 1, clues[i]);
+      if (clues[i]) {
+        const cell = element("div", "hint-cell", clues[i]);
+        cell.prepend(element("span", "visually-hidden", "Hint " + (i + 1) + ". "));
+        item.append(cell);
+      }
+      return item;
+    }));
+    get("finish-hints").replaceChildren(...(finished ? clues.map(text => element("li", "", text)) : []));
     const bar = get("hint-bar");
     bar.hidden = !clues.length;
     bar.replaceChildren(...clues.map((text, i) => {
@@ -110,6 +115,7 @@ export function start(win) {
 
   hintMode.addEventListener("click", () => {
     sync();
+    if (hintMode.hidden) return;
     const enabled = hintMode.getAttribute("aria-checked") !== "true";
     hintMode.setAttribute("aria-checked", String(enabled));
     if (!practice) {
@@ -119,7 +125,7 @@ export function start(win) {
       } catch { /* The toggle also works with browser storage blocked. */ }
     }
     get("feedback").textContent = "";
-    drawBoard();
+    drawBoard(false);
   });
 
   function showScore() {
@@ -166,10 +172,11 @@ export function start(win) {
     const finished = state !== "playing";
     form.hidden = finished;
     get("count").textContent = `${guesses.length} / ${limit}`;
-    drawBoard(animate);
+    drawBoard(finished, animate);
     get("result").hidden = !finished;
     get("free-edition").hidden = !finished;
     if (finished) {
+      get("feedback").textContent = "";
       get("verdict").textContent = state === "won"
         ? `Solved in ${guesses.length} ${guesses.length === 1 ? "guess" : "guesses"}!`
         : "Out of guesses · The book was";

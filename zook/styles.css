@@ -31,6 +31,7 @@ h2 { max-width: none; }
 .label { font: 650 .7rem/1.35 var(--sans); letter-spacing: .15em; text-transform: uppercase; }
 .issue .label { display: block; margin-bottom: 3px; }
 #hint-mode { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-left: auto; font-size: 1rem; }
+#hint-mode[hidden] + #help { margin-left: auto; }
 #hint-mode span { width: 34px; padding: 3px; border-radius: 20px; background: #797873; }
 #hint-mode span::before { content: ""; display: block; width: 14px; height: 14px; background: white; border-radius: 50%; }
 #hint-mode[aria-checked=true] span { background: var(--green); }
@@ -101,7 +102,7 @@ blockquote {
 #answer { font-size: 1.4rem; }
 #author { display: inline-block; color: var(--muted); }
 #show-score { padding-inline: 16px; height: 46px; font-size: 1.04rem; }
-#finish { text-align: center; }
+#finish { text-align: center; width: min(492px, 94%); max-height: 94dvh; }
 #finish h2 { margin-top: 12px; font-size: clamp(1.85rem, 8vw, 2.45rem); line-height: 1.05; outline: none; }
 #solution { line-height: 1.2; }
 #solution-link { display: inline-block; text-decoration: none; text-wrap: balance; }
@@ -116,9 +117,14 @@ blockquote {
 }
 #solution .cover { margin: 0 auto 12px; max-width: 168px; max-height: min(17dvh, 144px); }
 #solution-author, #invitation { color: var(--muted); }
-#score-grid { display: grid; grid-template-columns: repeat(5, 1fr); width: 168px; gap: 4px; margin: 20px auto; }
-#score-grid span { height: 20px; border-radius: 3px; }
+#score-grid { display: grid; grid-template-columns: repeat(5, 1fr); width: 146px; gap: 3px; margin: 15px auto; }
+#score-grid span { height: 15px; border-radius: 3px; }
 #solution-details { display: block; color: var(--dim); margin-top: 8px; font: .84rem var(--sans); }
+.hint-recap { text-align: left; padding: 12px 16px; background: #fbf7eb; border-left: 2px solid #d6b55c; }
+#recap-title { color: var(--dim); margin: 0 0 6px; }
+#finish-hints { list-style: decimal; padding-left: 1.2em; font-size: .97rem; line-height: 1.24; }
+#finish-hints li + li { margin-top: 4px; }
+#finish-hints li::marker { color: var(--dim); font-style: italic; }
 #invitation { text-wrap: balance; }
 .score-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
 .score-actions .primary { height: auto; min-height: 50px; padding: 7px; font-size: 1rem; gap: 7px; text-wrap: balance; line-height: 1.12; }
@@ -191,7 +197,7 @@ blockquote {
   .with-hints .columns b { font-size: .88rem; }
   .with-hints .columns span { gap: 4px; }
   .with-hints .tile { font-size: .79rem; }
-  .with-hints .empty:not(:last-child)::after { content: ""; background: #fbfaf6; border-radius: 4px; }
+  .with-hints .empty:not(:last-child):not(:has(.hint-cell))::after { content: ""; background: #fbfaf6; border-radius: 4px; }
 }
 .tile b { font: 600 1.05rem/1.1 var(--sans); margin-bottom: 3px; }
 .match { color: white; background: var(--green); }
@@ -320,13 +326,31 @@ dialog h3 { margin-bottom: 8px; }
   .columns, .row { gap: 2px; }
   dialog { padding: 20px; }
 }
+@media (max-width: 640px), (max-height: 880px) {
+  #solution > span { display: inline-block; position: relative; text-align: left; padding-left: 68px; min-height: 84px; align-content: center; }
+  #solution .cover { position: absolute; left: 0; top: 50%; transform: translateY(-50%); max-width: 56px; max-height: 84px; margin: 0; }
+  #solution-details { margin-top: 5px; }
+  .hint-recap { padding: 10px 12px; }
+  #finish-hints { font-size: .93rem; }
+}
 @media (max-height: 720px) {
-  #finish { padding: 16px; max-height: 94dvh; }
+  #finish { padding: 16px; }
   #finish form { top: 4px; right: 4px; }
   #finish h2, #solution, .score-actions { margin-top: 10px; }
   #solution-title { font-size: 1.15rem; }
-  #solution .cover { max-height: 15dvh; margin-bottom: 8px; }
   #score-grid { gap: 3px; margin: 10px auto; }
   #score-grid span { height: 11px; }
   #invitation { margin-top: 10px; font-size: .97rem; line-height: 1.2; }
+}
+@media (max-height: 630px) {
+  #finish { max-width: 94vw; padding: 12px; }
+  #finish h2, #solution { margin-top: 6px; }
+  #solution > span { padding-left: 56px; min-height: 68px; }
+  #solution .cover { max-width: 46px; max-height: 68px; }
+  #score-grid { margin: 8px auto; gap: 2px; }
+  #score-grid span { height: 9px; }
+  .hint-recap { padding: 8px 9px; }
+  #finish-hints { font-size: .9rem; }
+  #invitation { display: none; }
+  #story-options { margin-top: 8px; }
 }

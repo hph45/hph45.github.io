@@ -195,7 +195,23 @@ function game(t, { practice = false, saved, firstVisit = false, now, live, fetch
   return { win, get, enter, type, save: () => win.localStorage.getItem("zook:v1") };
 }
 
-test("the hints switch reveals only misses, in row order on desktop and newest first on mobile", t => {
+function checkFinishedHints(get, book) {
+  const clues = hintsByBook[book.gutenbergId];
+  assert.ok(get("hint-mode").hidden);
+  assert.ok(get("board").classList.contains("with-hints"));
+  assert.ok(!get("board").querySelector(".hint-heading").hidden);
+  const cells = get("guesses").querySelectorAll(".hint-cell");
+  assert.equal(cells.length, 5);
+  cells.forEach((cell, i) => {
+    assert.ok(cell.textContent.endsWith(clues[i]));
+    assert.equal(cell.closest('[aria-hidden="true"]'), null);
+  });
+  assert.ok(!get("hint-bar").hidden);
+  assert.deepEqual(Array.from(get("hint-bar").querySelectorAll("li span"), el => el.textContent), [...clues].reverse());
+  assert.deepEqual(Array.from(get("finish-hints").children, el => el.textContent), clues);
+}
+
+test("the hints switch reveals only misses during play, then all five hints on an early win", t => {
   const { get, enter } = game(t, { practice: true });
   const toggle = get("hint-mode");
   const clues = hintsByBook[practiceBook.gutenbergId];
@@ -206,6 +222,7 @@ test("the hints switch reveals only misses, in row order on desktop and newest f
   toggle.click();
   enter("Pride and Prejudice");
   assert.equal(get("hint-bar").children.length, 1);
+  assert.equal(get("finish-hints").children.length, 0);
   enter("Jane Eyre");
   assert.ok(get("feedback").textContent.includes(clues[1]));
   const cells = get("guesses").querySelectorAll(".hint-cell");
@@ -219,8 +236,24 @@ test("the hints switch reveals only misses, in row order on desktop and newest f
   enter(practiceBook.title);
   assert.ok(get("finish").open);
   assert.equal(get("score-grid").children.length, 15);
-  assert.equal(get("hint-bar").children.length, 2);
-  assert.ok(!get("finish").textContent.includes(clues[1]));
+  checkFinishedHints(get, practiceBook);
+});
+
+test("a first-try win shows all five hints with hints off, including on reload and reopening the score", t => {
+  const now = Date.parse("2026-12-16T12:00:00Z");
+  const { answer } = puzzle(new Date(now));
+  const first = game(t, { now });
+  assert.equal(first.get("hint-mode").getAttribute("aria-checked"), "false");
+  first.enter(answer.title);
+  checkFinishedHints(first.get, answer);
+  assert.equal(first.get("score-grid").children.length, 5);
+  assert.equal(first.win.localStorage.getItem("zook:hints-day"), null);
+  const resumed = game(t, { now, saved: first.save() });
+  assert.equal(resumed.get("finish").open, false);
+  checkFinishedHints(resumed.get, answer);
+  resumed.get("show-score").click();
+  assert.ok(resumed.get("finish").open);
+  checkFinishedHints(resumed.get, answer);
 });
 
 test("hints resume for the same daily book, stop at five and reset for the next day", t => {
@@ -234,13 +267,15 @@ test("hints resume for the same daily book, stop at five and reset for the next 
   const resumed = game(t, { now, hintsDay, saved: first.save() });
   assert.equal(resumed.get("hint-bar").children.length, 1);
   for (const book of misses.slice(1)) resumed.enter(book.title);
-  assert.equal(resumed.get("hint-bar").children.length, 5);
-  assert.equal(resumed.get("guesses").querySelectorAll(".hint-cell").length, 5);
+  checkFinishedHints(resumed.get, answer);
   assert.equal(resumed.get("finish").open, true);
   assert.equal(resumed.get("solution-title").textContent, answer.title);
   assert.equal(resumed.get("share").textContent.trim(), "Share with friends");
   const next = game(t, { now: now + 86400000, hintsDay, saved: resumed.save() });
   assert.equal(next.get("hint-mode").getAttribute("aria-checked"), "false");
+  assert.equal(next.get("hint-mode").hidden, false);
+  assert.equal(next.get("finish-hints").children.length, 0);
+  assert.equal(next.get("guesses").querySelector(".hint-cell"), null);
 });
 
 test("a former guess-only title keeps its saved ID and links to the right book after a win", t => {
@@ -471,6 +506,7 @@ test("a daily game resumes, ends after six misses, offers clipboard sharing and 
   assert.match(get("round").textContent, /X\/6/);
   assert.equal(get("score-grid").children.length, 30);
   assert.equal(get("solution-title").textContent, answer.title);
+  checkFinishedHints(get, answer);
   let copied;
   win.navigator.share = undefined;
   win.navigator.clipboard.writeText = async text => { copied = text; };
@@ -478,6 +514,7 @@ test("a daily game resumes, ends after six misses, offers clipboard sharing and 
   await Promise.resolve();
   assert.ok(copied.endsWith("https://zebrabookclub.com/zook/"));
   assert.ok(!copied.includes(answer.title));
+  assert.ok(hintsByBook[answer.gutenbergId].every(clue => !copied.includes(clue)));
   const last = game(t, { saved: second.save() });
   assert.equal(last.get("guess").hidden, true);
   assert.equal(last.get("finish").open, false);
