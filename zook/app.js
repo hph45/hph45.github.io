@@ -103,7 +103,6 @@ export function start(win) {
       }
       return item;
     }));
-    get("finish-hints").replaceChildren(...(finished ? clues.map(text => element("li", "", text)) : []));
     const bar = get("hint-bar");
     bar.hidden = !clues.length;
     bar.replaceChildren(...clues.map((text, i) => {

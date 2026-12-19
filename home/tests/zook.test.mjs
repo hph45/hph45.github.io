@@ -208,7 +208,9 @@ function checkFinishedHints(get, book) {
   });
   assert.ok(!get("hint-bar").hidden);
   assert.deepEqual(Array.from(get("hint-bar").querySelectorAll("li span"), el => el.textContent), [...clues].reverse());
-  assert.deepEqual(Array.from(get("finish-hints").children, el => el.textContent), clues);
+  const popup = get("finish").textContent;
+  assert.doesNotMatch(popup, /All hints/i);
+  for (const clue of clues) assert.ok(!popup.includes(clue), clue);
 }
 
 test("the hints switch reveals only misses during play, then all five hints on an early win", t => {
@@ -222,7 +224,6 @@ test("the hints switch reveals only misses during play, then all five hints on a
   toggle.click();
   enter("Pride and Prejudice");
   assert.equal(get("hint-bar").children.length, 1);
-  assert.equal(get("finish-hints").children.length, 0);
   enter("Jane Eyre");
   assert.ok(get("feedback").textContent.includes(clues[1]));
   const cells = get("guesses").querySelectorAll(".hint-cell");
@@ -274,7 +275,6 @@ test("hints resume for the same daily book, stop at five and reset for the next 
   const next = game(t, { now: now + 86400000, hintsDay, saved: resumed.save() });
   assert.equal(next.get("hint-mode").getAttribute("aria-checked"), "false");
   assert.equal(next.get("hint-mode").hidden, false);
-  assert.equal(next.get("finish-hints").children.length, 0);
   assert.equal(next.get("guesses").querySelector(".hint-cell"), null);
 });
 
