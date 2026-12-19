@@ -27,6 +27,7 @@ test("admin statistics enforce server-owned access and accurate, aggregate-only 
   }
   const rpc = async () => (await db.query("select public.get_matchmaking_admin_stats() as data")).rows[0].data;
   const poetry = async () => (await db.query("select public.get_admin_poetry() as data")).rows[0].data;
+  const zookStats = async () => (await db.query("select public.get_admin_zook_stats() as data")).rows[0].data;
   const profiles = async (search = "", intent = null, page = 1, size = 20, { minAge = null, maxAge = null, gender = null } = {}) => (await db.query("select public.get_matchmaking_admin_profiles($1,$2,$3,$4,$5,$6,$7) as data", [search, intent, page, size, minAge, maxAge, gender])).rows[0].data;
   async function asUser(id, action, role = "authenticated") {
     await db.exec(`set role ${role}`);
@@ -61,8 +62,35 @@ test("admin statistics enforce server-owned access and accurate, aggregate-only 
     await assert.rejects(asUser(null, rpc, "anon"), permissionDenied);
     await assert.rejects(asUser(owner, profiles), permissionDenied);
     await assert.rejects(asUser(owner, poetry), permissionDenied);
+    await assert.rejects(asUser(owner, zookStats), permissionDenied);
   });
   await db.query("insert into public.matchmaking_admin_access(user_id) values ($1)", [owner]);
+
+  await t.test("only the owner can read daily Zook counts, including zero days and separate sixth-guess wins and losses", async () => {
+    await assert.rejects(asUser(null, zookStats, "anon"), permissionDenied);
+    await assert.rejects(asUser(null, zookStats), /ADMIN_ONLY/);
+    await assert.rejects(asUser(other, zookStats), /ADMIN_ONLY/);
+    await assert.rejects(asUser(owner, () => db.query("select * from zook.daily_scores")), permissionDenied);
+    assert.deepEqual(await asUser(owner, zookStats), []);
+    await db.exec("begin");
+    try {
+      await db.exec(`
+        create or replace function zook.today() returns integer language sql stable as $$ select 5 $$;
+        insert into zook.daily_scores (puzzle, won, guesses, games) values
+          (2, true, 1, 12), (2, true, 3, 3), (4, true, 6, 6), (4, false, 6, 7);
+      `);
+      const empty = [0, 0, 0, 0, 0, 0, 0];
+      assert.deepEqual(await asUser(owner, zookStats), [
+        { puzzle: 5, date: "2026-12-19", distribution: empty },
+        { puzzle: 4, date: "2026-12-18", distribution: [0, 0, 0, 0, 0, 6, 7] },
+        { puzzle: 3, date: "2026-12-17", distribution: empty },
+        { puzzle: 2, date: "2026-12-16", distribution: [12, 0, 3, 0, 0, 0, 0] },
+      ]);
+      const publicStats = () => db.query("select public.get_zook_stats() as data");
+      assert.deepEqual((await asUser(null, publicStats, "anon")).rows[0].data,
+        { puzzle: 5, played: 0, wins: 0, winning_guesses: 0 });
+    } finally { await db.exec("rollback"); }
+  });
 
   await t.test("only the existing owner can read private poems through the RPC", async () => {
     assert.deepEqual(await asUser(owner, poetry), []);
@@ -411,6 +439,7 @@ test("admin statistics enforce server-owned access and accurate, aggregate-only 
     await assert.rejects(asUser(owner, rpc), /ADMIN_ONLY/);
     await assert.rejects(asUser(owner, profiles), /ADMIN_ONLY/);
     await assert.rejects(asUser(owner, poetry), /ADMIN_ONLY/);
+    await assert.rejects(asUser(owner, zookStats), /ADMIN_ONLY/);
     await db.query("insert into public.matchmaking_admin_access(user_id) values ($1)", [owner]);
   });
 

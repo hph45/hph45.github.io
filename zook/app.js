@@ -1,6 +1,6 @@
 import { createLibrary } from "./library.js?v=20261216.1";
 import { amazonLink, createResults } from "./results.js?v=20261216.1";
-import { hintsByBook } from "./hints.js?v=20261217.2";
+import { hintsByBook } from "./hints.js?v=20261218.2";
 import { createStory } from "./story.js?v=20261217.5";
 import { alreadyGuessed, byId, compare, exactTitle, guessBook, limit, nextReset, normalize, outcome, practiceBook, puzzle, remaining, resume, search, shareText, stats } from "./game.js?v=20261216.1";
 

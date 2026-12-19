@@ -8,7 +8,7 @@
   <link rel="icon" type="image/jpeg" href="/zebra%20white.jpeg">
   <title>Admin | Zebra Book Club</title>
   <link rel="stylesheet" href="/matchmaking/styles.css?v=20261121.2">
-  <link rel="stylesheet" href="./styles.css?v=20261119.1">
+  <link rel="stylesheet" href="./styles.css?v=20261218.1">
 </head>
 <body>
   <header class="site-header">
@@ -30,6 +30,7 @@
     <section id="admin-view" class="admin-dashboard" aria-label="Admin dashboard" hidden>
       <div class="admin-tabs" role="tablist" aria-label="Admin sections">
         <button id="tab-matchmaking" type="button" role="tab" aria-selected="true" aria-controls="panel-matchmaking" data-admin-tab="matchmaking">Matchmaking</button>
+        <button id="tab-zook" type="button" role="tab" aria-selected="false" aria-controls="panel-zook" data-admin-tab="zook" tabindex="-1">Zook</button>
         <button id="tab-kaizen" type="button" role="tab" aria-selected="false" aria-controls="panel-kaizen" data-admin-tab="kaizen" tabindex="-1">Kaizen</button>
       </div>
       <div id="panel-matchmaking" role="tabpanel" aria-labelledby="tab-matchmaking">
@@ -141,6 +142,32 @@
       </section>
       <p class="admin-footnote">Counts include all completed matchmaking profiles, including paused profiles. Each member is counted once, even if they select multiple connection types.</p>
       </div>
+      <div id="panel-zook" role="tabpanel" aria-labelledby="tab-zook" hidden>
+        <div class="admin-heading">
+          <div><p class="eyebrow">Zook</p><h1>Daily results.</h1></div>
+          <div class="admin-actions"><button id="refresh-zook" class="button button-secondary" type="button">Refresh</button></div>
+        </div>
+        <p id="zook-status" role="status" class="directory-message" hidden></p>
+        <div id="zook-results" class="review-grid" hidden>
+          <section class="demographic-panel" aria-labelledby="zook-days-title">
+            <div class="panel-heading"><h2 id="zook-days-title">Completed games</h2><span class="eyebrow">Pacific time</span></div>
+            <div id="zook-days" role="group" aria-label="Choose a day to see scores"></div>
+            <div id="zook-pagination" class="member-pagination" hidden>
+              <p id="zook-range" class="small-copy" role="status"></p>
+              <div><button id="newer-zook" class="text-button" type="button">Newer</button><button id="older-zook" class="text-button" type="button">Older</button></div>
+            </div>
+          </section>
+          <section id="zook-scores" class="demographic-panel review-panel" aria-labelledby="zook-scores-title">
+            <div class="panel-heading"><h2 id="zook-scores-title">Score distribution</h2></div>
+            <div role="status">
+              <p id="zook-selection" class="small-copy"></p>
+              <div class="review-score"><p><strong id="zook-total"></strong><span id="zook-unit"></span></p><span id="zook-solved" class="small-copy"></span></div>
+            </div>
+            <ol id="zook-chart" class="bar-chart" aria-label="Games by result, count and share" aria-describedby="zook-selection"></ol>
+          </section>
+        </div>
+        <p class="admin-footnote">Results are anonymous. One reader can count twice across devices. Practice rounds and unfinished games are excluded.</p>
+      </div>
       <div id="panel-kaizen" role="tabpanel" aria-labelledby="tab-kaizen" hidden>
         <div class="kaizen-heading"><p class="eyebrow">Kaizen</p><h1>Poetry.</h1></div>
         <p id="poetry-loading" class="directory-message" role="status" hidden>Opening your collection…</p>
@@ -161,6 +188,6 @@
   </dialog>
   <footer class="admin-footer"><a href="/privacy/">Privacy</a><a href="/terms/">Terms</a></footer>
   <noscript><p class="notice">Please enable JavaScript, then return to <a href="/matchmaking/">matchmaking</a> to sign in.</p><meta http-equiv="refresh" content="0;url=/matchmaking/"></noscript>
-  <script type="module" src="./app.js?v=20261214.1"></script>
+  <script type="module" src="./app.js?v=20261218.1"></script>
 </body>
 </html>

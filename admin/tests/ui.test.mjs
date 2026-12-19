@@ -36,19 +36,29 @@ const samplePoems = [
   { slug: "example-two", title: "Second example", author: "Another author", body: "Una línea.\n\nOtra estrofa.", language: "es", translation: "One line.\n\nAnother stanza.", translation_note: "Translation for this test.", source_label: "Supplied text" },
 ];
 const poetrySuccess = () => ({ data: structuredClone(samplePoems), error: null });
+const zookSuccess = () => ({ data: [
+  { puzzle: 4, date: "2026-12-18", distribution: [1, 2, 3, 4, 5, 2, 3] },
+  { puzzle: 3, date: "2026-12-17", distribution: [0, 0, 0, 0, 0, 0, 0] },
+  { puzzle: 2, date: "2026-12-16", distribution: [0, 0, 5, 1, 0, 0, 0] },
+], error: null });
 const forbidden = { data: null, error: { code: "42501", message: "ADMIN_ONLY" } };
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { resolve, promise }; };
 
-async function setup(t, { signedIn = true, response = success(), profileResponse = membersSuccess(), poetryResponse = poetrySuccess(), autoStart = true } = {}) {
+async function setup(t, { signedIn = true, response = success(), profileResponse = membersSuccess(), poetryResponse = poetrySuccess(), zookResponse = zookSuccess(), autoStart = true } = {}) {
   const window = new Window({ url: "https://zebrabookclub.com/admin/", settings: { disableCSSFileLoading: true, disableJavaScriptFileLoading: true, enableJavaScriptEvaluation: false } });
   window.document.write(html);
-  const state = { session: signedIn ? { user: { id: "owner" } } : null, response, profileResponse, poetryResponse, calls: [], requests: [], unsubscribed: false };
+  const state = { session: signedIn ? { user: { id: "owner" } } : null, response, profileResponse, poetryResponse, zookResponse, calls: [], requests: [], unsubscribed: false };
   const client = {
     auth: {
       getSession: async () => ({ data: { session: state.session }, error: null }),
       onAuthStateChange(callback) { state.onAuth = callback; return { data: { subscription: { unsubscribe() { state.unsubscribed = true; } } } }; },
     },
-    rpc: async (name, args) => { state.calls.push(name); state.requests.push({ name, args }); return name === "get_admin_poetry" ? state.poetryResponse : name === "get_matchmaking_admin_profiles" ? state.profileResponse : state.response; },
+    rpc: async (name, args) => {
+      state.calls.push(name); state.requests.push({ name, args });
+      if (name === "get_admin_zook_stats") return state.zookResponse;
+      if (name === "get_admin_poetry") return state.poetryResponse;
+      return name === "get_matchmaking_admin_profiles" ? state.profileResponse : state.response;
+    },
   };
   const app = createAdminApp({ client, document: window.document, window, fetch: async () => ({ ok: false }) });
   const $ = selector => window.document.querySelector(selector);
@@ -80,6 +90,94 @@ test("signed-out visitors redirect without making a statistics request", async t
   assert.equal(window.location.pathname, "/matchmaking/");
   assert.equal($("#admin-view").hidden, true);
   assert.deepEqual(state.calls, []);
+});
+
+test("Zook loads on demand with daily and all-days counts, percentages and separate unsolved results", async t => {
+  const { $, event, state } = await setup(t);
+  const bars = () => Array.from($("#zook-chart").children, row => row.querySelector("strong").textContent);
+  assert.ok(!state.calls.includes("get_admin_zook_stats"));
+  await event("#tab-zook");
+  assert.equal($("#panel-zook").hidden, false);
+  assert.equal($("#panel-matchmaking").hidden, true);
+  assert.equal($("#zook-total").textContent, "20");
+  assert.equal($("#zook-solved").textContent, "17 solved · 85%");
+  assert.equal($("#zook-days [aria-pressed=true]").dataset.puzzle, "4");
+  assert.deepEqual(bars(), ["1", "2", "3", "4", "5", "2", "3"]);
+  assert.equal($("#zook-chart li:nth-child(6) .bar-fill").style.width, "10%");
+  assert.match($("#zook-chart li:last-child").textContent, /Unsolved.*15%/);
+  await event('[data-puzzle="3"] span');
+  assert.equal($("#zook-total").textContent, "0");
+  assert.equal($("#zook-solved").textContent, "No results yet");
+  assert.deepEqual(bars(), Array(7).fill("0"));
+  await event('[data-puzzle="0"]');
+  assert.equal($("#zook-total").textContent, "26");
+  assert.deepEqual(bars(), ["1", "2", "8", "5", "5", "2", "3"]);
+  assert.equal(state.calls.filter(name => name === "get_admin_zook_stats").length, 1);
+  await event('[data-puzzle="2"]');
+  state.zookResponse.data[2].distribution[4] = 10;
+  await event("#refresh-zook");
+  assert.equal($("#zook-total").textContent, "16");
+  assert.equal($("#zook-days [aria-pressed=true]").dataset.puzzle, "2");
+});
+
+test("Zook history pages by week and totals include days on other pages", async t => {
+  const data = Array.from({ length: 8 }, (_, i) => ({
+    puzzle: 9 - i, date: `2026-12-${23 - i}`, distribution: [1, 0, 0, 0, 0, 0, 0],
+  }));
+  const { $, event } = await setup(t, { zookResponse: { data, error: null } });
+  await event("#tab-zook");
+  assert.equal($("#newer-zook").disabled, true);
+  await event("#older-zook");
+  assert.equal($("#older-zook").disabled, true);
+  assert.equal($("#zook-days [aria-pressed=true]").dataset.puzzle, "2");
+  await event('[data-puzzle="0"]');
+  assert.equal($("#zook-total").textContent, "8");
+  await event("#newer-zook");
+  assert.ok($('[data-puzzle="9"]'));
+});
+
+test("Zook distinguishes empty results from a failed request and recovers on refresh", async t => {
+  const { $, state, event } = await setup(t, { zookResponse: { data: [], error: null } });
+  await event("#tab-zook");
+  assert.match($("#zook-status").textContent, /No daily results/);
+  state.zookResponse = { data: null, error: new Error("Offline") };
+  await event("#refresh-zook");
+  assert.match($("#zook-status").textContent, /couldn’t load/);
+  assert.equal($("#zook-results").hidden, true);
+  state.zookResponse = zookSuccess();
+  await event("#refresh-zook");
+  assert.equal($("#zook-status").hidden, true);
+  assert.equal($("#zook-results").hidden, false);
+});
+
+test("Zook is unavailable to non-owners and revocation clears rendered results", async t => {
+  const denied = await setup(t, { response: forbidden });
+  await denied.event("#tab-zook");
+  await denied.event("#refresh-zook");
+  assert.ok(!denied.state.calls.includes("get_admin_zook_stats"));
+  const { $, event, window, state } = await setup(t);
+  await event("#tab-zook");
+  state.zookResponse = forbidden;
+  await event("#refresh-zook");
+  assert.equal(window.location.pathname, "/matchmaking/");
+  assert.equal($("#admin-view").hidden, true);
+  assert.equal($("#zook-days").textContent, "");
+  assert.equal($("#zook-chart").textContent, "");
+  assert.equal($("#zook-selection").textContent, "");
+});
+
+test("sign-out clears Zook history and a late refresh cannot restore it", async t => {
+  const { $, auth, state, app, event } = await setup(t);
+  await event("#tab-zook");
+  const delayed = deferred();
+  state.zookResponse = delayed.promise;
+  $("#refresh-zook").click();
+  $("#tab-zook").click();
+  assert.equal(state.calls.filter(name => name === "get_admin_zook_stats").length, 2);
+  auth("SIGNED_OUT");
+  delayed.resolve(zookSuccess());
+  await app.settled();
+  for (const id of ["days", "total", "chart", "selection", "solved", "range"]) assert.equal($("#zook-" + id).textContent, "");
 });
 
 test("Kaizen loads once on demand and switching tabs preserves matchmaking", async t => {
@@ -118,7 +216,7 @@ test("Kaizen loads once on demand and switching tabs preserves matchmaking", asy
 
 test("admin tabs support arrow, Home, and End keys", async t => {
   const { $, window, app, state } = await setup(t);
-  for (const [from, key, to] of [["matchmaking", "ArrowRight", "kaizen"], ["kaizen", "ArrowRight", "matchmaking"], ["matchmaking", "End", "kaizen"], ["kaizen", "Home", "matchmaking"], ["matchmaking", "ArrowLeft", "kaizen"]]) {
+  for (const [from, key, to] of [["matchmaking", "ArrowRight", "zook"], ["zook", "ArrowRight", "kaizen"], ["kaizen", "ArrowRight", "matchmaking"], ["matchmaking", "End", "kaizen"], ["kaizen", "Home", "matchmaking"], ["matchmaking", "ArrowLeft", "kaizen"]]) {
     $(`#tab-${from}`).dispatchEvent(new window.KeyboardEvent("keydown", { key, bubbles: true }));
     await app.settled();
     assert.equal(window.document.activeElement, $(`#tab-${to}`));

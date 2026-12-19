@@ -6,6 +6,7 @@ import { attachMapZoom } from "../../matchmaking/src/map-zoom.js";
 import { createMemberDirectory } from "./members.js";
 import { createPoetryLibrary } from "./poetry.js";
 import { createRoundStatistics } from "./rounds.js";
+import { createZookPanel } from "./zook.js";
 
 const PAGE_SIZE = 12;
 const count = value => Math.max(0, Math.trunc(Number(value) || 0));
@@ -24,6 +25,7 @@ export function createAdminApp({ client, document, window, fetch = window.fetch.
   const roundStatistics = createRoundStatistics({ document, renderChart });
   const tabs = [...document.querySelectorAll("[data-admin-tab]")];
   const pending = new Set(), removers = [];
+  const zook = createZookPanel({ document, renderChart, listen });
   let stats = null, mode = "countries", page = 0, userId = null;
   let reviewCatalog;
   let generation = 0, started = false, destroyed = false, away = false, authTimer = null, subscription;
@@ -46,6 +48,7 @@ export function createAdminApp({ client, document, window, fetch = window.fetch.
     directory.clear();
     poetry.clear();
     roundStatistics.clear();
+    zook.clear();
     selectTab("matchmaking");
     $("#admin-view").hidden = true;
     for (const id of ["age-chart", "gender-chart", "connection-chart", "location-rows", "map-markers"]) $(`#${id}`).replaceChildren();
@@ -76,6 +79,7 @@ export function createAdminApp({ client, document, window, fetch = window.fetch.
       if (active && focus) tab.focus();
     }
     if (stats && name === "kaizen") void poetry.load();
+    if (stats && name === "zook") void track(loadZook());
     if (stats && name === "matchmaking") zoom.refresh();
   }
   for (const [index, tab] of tabs.entries()) {
@@ -104,6 +108,30 @@ export function createAdminApp({ client, document, window, fetch = window.fetch.
     }
     $(selector).replaceChildren(fragment);
   }
+
+  async function loadZook() {
+    const refresh = $("#refresh-zook");
+    if (!stats || refresh.disabled) return;
+    const request = generation;
+    refresh.disabled = true;
+    zook.status("Loading results…");
+    try {
+      const { data, error } = await client.rpc("get_admin_zook_stats");
+      if (!current(request)) return;
+      if (error) throw error;
+      zook.render(data);
+    } catch (error) {
+      if (!current(request)) return;
+      if (denied(error)) redirect();
+      else {
+        zook.clear();
+        zook.status("We couldn’t load Zook results. Select Refresh to try again.");
+      }
+    } finally {
+      if (current(request)) refresh.disabled = false;
+    }
+  }
+  listen($("#refresh-zook"), "click", () => { void track(loadZook()); });
 
   function renderLocations() {
     if (!stats) return;
